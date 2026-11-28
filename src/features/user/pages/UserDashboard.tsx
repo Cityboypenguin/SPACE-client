@@ -8,6 +8,7 @@ import { PostComposer } from '../components/organisms/PostComposer';
 import { ReportModal } from '../components/organisms/ReportModal';
 import { PublicTimetableOverlay } from '../components/organisms/PublicTimetableOverlay';
 import { ProfileTimetableButton } from '../components/molecules/ProfileTimetableButton';
+import { useTimetableEnabled } from '../hooks/useTimetableEnabled';
 import { ProfilePillButton } from '../components/molecules/ProfilePillButton';
 import editIcon from '../../../assets/パーツ_メッセージ編集.svg';
 import favoriteIcon from '../../../assets/パーツ_お気に入り.svg';
@@ -39,6 +40,7 @@ import { withLikeToggled } from '../../../lib/postUtils';
 const LIMIT = 20;
 
 export const UserDashboard = () => {
+  const { status: timetableStatus } = useTimetableEnabled();
   const navigate = useNavigate();
   const location = useLocation();
   const { userId } = useAuth();
@@ -90,6 +92,8 @@ export const UserDashboard = () => {
   const [editContent, setEditContent] = useState('');
   const [editFiles, setEditFiles] = useState<File[]>([]);
   const [editDeletedMediaIDs, setEditDeletedMediaIDs] = useState<string[]>([]);
+  // 編集では動画を外すことだけできる。
+  const [editRemoveVideo, setEditRemoveVideo] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState('');
 
@@ -238,20 +242,21 @@ export const UserDashboard = () => {
     setEditContent(post.content);
     setEditFiles([]);
     setEditDeletedMediaIDs([]);
+    setEditRemoveVideo(false);
     setEditError('');
   };
 
   const handleEditSubmit = async () => {
     if (!editingPost || editSubmitting) return;
     const remainingExisting = editingPost.media?.filter(m => !editDeletedMediaIDs.includes(m.ID)) ?? [];
-    const hasAnyMedia = remainingExisting.length > 0 || editFiles.length > 0;
+    const hasAnyMedia = remainingExisting.length > 0 || editFiles.length > 0 || (!!editingPost.video && !editRemoveVideo);
     if (!editContent.trim() && !hasAnyMedia) return;
 
     setEditSubmitting(true);
     setEditError('');
     try {
       const mediaInputs = await uploadMediaFiles(editFiles);
-      const updated = await updatePost(editingPost.ID, editContent.trim(), mediaInputs, editDeletedMediaIDs);
+      const updated = await updatePost(editingPost.ID, editContent.trim(), mediaInputs, editDeletedMediaIDs, editRemoveVideo);
       const filteredUpdated = {
         ...updated,
         media: updated.media?.filter(m => !editDeletedMediaIDs.includes(m.ID)) ?? [],
@@ -309,7 +314,12 @@ export const UserDashboard = () => {
     <div className={styles.actionButtons}>
       <ProfilePillButton to="/mypage/profile-edit" icon={editIcon} label="プロフィール編集" themedIcon compact />
       <ProfilePillButton to="/mypage/favorites" icon={favoriteIcon} label="お気に入りリスト" themedIcon compact />
-      <ProfileTimetableButton onClick={() => setIsTimetableOpen(true)} compact />
+      <ProfileTimetableButton
+        onClick={() => setIsTimetableOpen(true)}
+        compact
+        disabled={timetableStatus !== 'enabled'}
+        title={timetableStatus === 'error' ? '時間割の状態を確認できません' : timetableStatus === 'disabled' ? '時間割はメンテナンス中です' : undefined}
+      />
       {/* <ProfilePillButton to="/mypage/followers" icon={followerIcon} label="フォロワー" themedIcon /> */}
     </div>
   );
@@ -362,6 +372,9 @@ export const UserDashboard = () => {
                 existingMedia={editingPost.media}
                 deletedMediaIDs={editDeletedMediaIDs}
                 onDeleteExistingMedia={(mediaId) => setEditDeletedMediaIDs(prev => [...prev, mediaId])}
+                existingVideo={editingPost.video}
+                existingVideoRemoved={editRemoveVideo}
+                onRemoveExistingVideo={() => setEditRemoveVideo(true)}
                 onCancel={() => setEditingPost(null)}
                 submitLabel="保存する"
                 submittingLabel="保存中..."
@@ -400,7 +413,7 @@ export const UserDashboard = () => {
           />
         )}
 
-        {profile && userId && isTimetableOpen && (
+        {profile && userId && isTimetableOpen && timetableStatus === 'enabled' && (
           <PublicTimetableOverlay
             userId={userId}
             userName={profile.user.name}

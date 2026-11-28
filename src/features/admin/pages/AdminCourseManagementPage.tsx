@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminHeader } from '../components/organisms/AdminHeader';
 import { useToast } from '../../../context/useToast';
+import { ADMIN_TOKEN_KEY } from '../api/auth';
+import { getTimetableEnabled, toggleTimetableEnabled } from '../api/maintenance';
 import {
   getCurrentSemester,
   updateCurrentSemester,
@@ -45,6 +47,11 @@ export const AdminCourseManagementPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [timetableEnabled, setTimetableEnabled] = useState<boolean | null>(null);
+  const [timetableStatusLoading, setTimetableStatusLoading] = useState(true);
+  const [timetableStatusError, setTimetableStatusError] = useState('');
+  const [timetableToggling, setTimetableToggling] = useState(false);
+  const [showTimetableConfirm, setShowTimetableConfirm] = useState(false);
 
   const [year, setYear] = useState(new Date().getFullYear());
   const [semester, setSemester] = useState('前期');
@@ -83,6 +90,30 @@ export const AdminCourseManagementPage = () => {
     })();
   }, []);
 
+  const loadTimetableStatus = useCallback(async () => {
+    setTimetableEnabled(null);
+    setTimetableStatusLoading(true);
+    setTimetableStatusError('');
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token) {
+      setTimetableStatusError('管理者の認証情報を確認できません');
+      setTimetableStatusLoading(false);
+      return;
+    }
+    try {
+      setTimetableEnabled(await getTimetableEnabled(token));
+    } catch {
+      setTimetableEnabled(null);
+      setTimetableStatusError('時間割の状態を取得できませんでした');
+    } finally {
+      setTimetableStatusLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadTimetableStatus);
+  }, [loadTimetableStatus]);
+
   useEffect(() => {
     if (status?.state !== 'RUNNING') return;
     const unsubscribe = subscribeToAdminGraphQL<{ adminCourseImportStatusUpdated: CourseImportStatus }>(
@@ -112,6 +143,29 @@ export const AdminCourseManagementPage = () => {
       addToast(err instanceof Error ? err.message : '学期の更新に失敗しました', 'error');
     } finally {
       setSavingSemester(false);
+    }
+  };
+
+  const handleTimetableConfirm = async () => {
+    if (timetableEnabled === null || timetableToggling) return;
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token) {
+      setShowTimetableConfirm(false);
+      setTimetableEnabled(null);
+      setTimetableStatusError('管理者の認証情報を確認できません');
+      return;
+    }
+    setShowTimetableConfirm(false);
+    setTimetableStatusError('');
+    setTimetableToggling(true);
+    try {
+      const next = !timetableEnabled;
+      setTimetableEnabled(await toggleTimetableEnabled(next, token));
+    } catch {
+      setTimetableEnabled(null);
+      setTimetableStatusError('時間割の状態を更新できませんでした。状態を再取得してください');
+    } finally {
+      setTimetableToggling(false);
     }
   };
 
@@ -199,6 +253,43 @@ export const AdminCourseManagementPage = () => {
                     {savingSemester ? '更新中...' : '学期を更新する'}
                   </button>
                 </div>
+              </div>
+
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>時間割メンテナンス</h2>
+                {timetableStatusLoading ? (
+                  <p className={styles.cellMuted} role="status">状態を確認中...</p>
+                ) : timetableEnabled === null ? (
+                  <>
+                    <p className={styles.errorText} role="alert">
+                      {timetableStatusError || '時間割の状態を確認できません'}。安全のため操作を無効にしています。
+                    </p>
+                    <button type="button" className={styles.secondaryButton} onClick={() => { void loadTimetableStatus(); }}>
+                      状態を再取得
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className={styles.statusParagraph}>
+                      現在の状態：
+                      <strong className={timetableEnabled ? styles.successText : styles.errorText}>
+                        {timetableEnabled ? ' 稼働中' : ' メンテナンス中'}
+                      </strong>
+                    </p>
+                    {timetableStatusError && <p className={styles.errorText}>{timetableStatusError}</p>}
+                    <button
+                      type="button"
+                      onClick={() => setShowTimetableConfirm(true)}
+                      disabled={timetableToggling || timetableEnabled === null}
+                      className={`${styles.maintenanceToggleButton} ${timetableEnabled ? styles.dangerFillButton : styles.successButton} ${timetableToggling ? styles.disabled : ''}`}
+                    >
+                      {timetableToggling ? '処理中...' : timetableEnabled ? '時間割を停止する' : '時間割を再開する'}
+                    </button>
+                    {!timetableEnabled && (
+                      <p className={styles.helpText}>利用者の時間割関連画面を一時停止中の表示に切り替えます。</p>
+                    )}
+                  </>
+                )}
               </div>
 
             <div className={styles.sectionCard}>
@@ -316,6 +407,35 @@ export const AdminCourseManagementPage = () => {
           </div>
         )}
       </main>
+
+      {showTimetableConfirm && timetableEnabled !== null && (
+        <div
+          className={styles.modalOverlay}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowTimetableConfirm(false); }}
+        >
+          <div className={styles.confirmDialog}>
+            <p className={styles.confirmTitle}>
+              {timetableEnabled ? '時間割を停止しますか？' : '時間割を再開しますか？'}
+            </p>
+            <p className={styles.confirmText}>
+              {timetableEnabled
+                ? '利用者には時間割のメンテナンス画面が表示されます。'
+                : '利用者が時間割を通常通り利用できるようになります。'}
+            </p>
+            <div className={styles.confirmActions}>
+              <button onClick={() => setShowTimetableConfirm(false)} className={styles.secondaryButtonLarge}>
+                キャンセル
+              </button>
+              <button
+                onClick={() => { void handleTimetableConfirm(); }}
+                className={`${styles.primaryButtonLargeRounded} ${timetableEnabled ? styles.dangerFillButton : styles.successButton}`}
+              >
+                {timetableEnabled ? '停止する' : '再開する'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

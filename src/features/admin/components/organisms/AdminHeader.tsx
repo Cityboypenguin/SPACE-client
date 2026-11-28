@@ -34,6 +34,7 @@ const NAV_ITEMS = [
   { label: '利用規約管理', path: '/admin/terms', emoji: '📜' },
   { label: '管理者管理', path: '/admin/administrators', emoji: '👮', exact: true },
   { label: '新規管理者登録', path: '/admin/register', emoji: '➕' },
+  { label: '動画', path: '/admin/videos', emoji: '🎬' },
   { label: 'メンテナンス', path: '/admin/maintenance', icon: settingsIcon, iconSize: 20 },
 ];
 
@@ -41,7 +42,7 @@ export const AdminHeader = () => {
   const navigate = useNavigate();
   const location = useLocation();
   
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
   // 未対応件数のステート（問い合わせ・通報）
@@ -82,6 +83,7 @@ export const AdminHeader = () => {
     } else {
       document.body.setAttribute('data-admin-sidebar', 'collapsed');
     }
+    return () => document.body.removeAttribute('data-admin-sidebar');
   }, [expanded]);
 
   const handleNavigate = (path: string) => {
@@ -117,14 +119,31 @@ export const AdminHeader = () => {
 
   return (
     <>
-      <header className={`${styles.header} ${expanded ? styles.expanded : ''}`}>
+      <header
+        className={`${styles.header} ${expanded ? styles.expanded : ''}`}
+        onMouseEnter={() => setExpanded(true)}
+        onMouseLeave={(event) => {
+          if (!event.currentTarget.contains(document.activeElement)) {
+            setExpanded(false);
+          }
+        }}
+        onFocusCapture={() => setExpanded(true)}
+        onBlurCapture={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null) &&
+            !event.currentTarget.matches(':hover')
+          ) {
+            setExpanded(false);
+          }
+        }}
+      >
         {/* ハンバーガーボタン ＋ タイトル */}
         <div className={styles.topHeader}>
           <button
             type="button"
             className={styles.hamburgerBtn}
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-label="メニュー開閉"
+            onClick={() => setExpanded(true)}
+            aria-label="メニューを開く"
           >
             <span className={styles.hamburgerIcon}>
               <span />
