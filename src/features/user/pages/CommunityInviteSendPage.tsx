@@ -98,7 +98,7 @@ export const CommunityInviteSendPage = () => {
     { revalidateOnFocus: true, keepPreviousData: true },
   );
   const sent = sentResponse?.items;
-  if (sentResponse?.requestedPage === page && page > 0 && sent.length === 0) setPage(page - 1);
+  if (sentResponse?.requestedPage === page && page > 0 && sentResponse.items.length === 0) setPage(page - 1);
 
   const run = async (action: () => Promise<void>, fallback: string) => {
     if (busy) return;
