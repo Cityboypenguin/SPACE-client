@@ -448,5 +448,18 @@ for (const width of [1360, 375]) {
     const [stampBox, panelBox] = await Promise.all([stampImage.boundingBox(), panel.boundingBox()]);
     expect(stampBox && panelBox && stampBox.y + stampBox.height <= panelBox.y).toBe(true);
     expect(panelBox!.width).toBeLessThan(width);
+
+    await panel.getByRole('button', { name: 'あとで', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByText('新しいメンバーさんが参加しました', { exact: true })).toBeVisible();
+    await expect.poll(() => latest.evaluate((row) => row.parentElement!.parentElement!
+      .style.getPropertyValue('--chat-welcome-panel-space'))).toBe('0px');
+
+    await Promise.all([
+      page.waitForResponse((response) => response.request().postData()?.includes('CommunityGreetingOptions') === true),
+      page.reload(),
+    ]);
+    await expect(page.getByText('新しいメンバーさんが参加しました', { exact: true })).toBeVisible();
+    await expect(panel).toHaveCount(0);
   });
 }

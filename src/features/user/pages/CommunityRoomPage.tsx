@@ -65,10 +65,24 @@ export const CommunityRoomPage = () => {
     addPendingMention,
     handleSend, handleSendStamp, handleToggleReaction, handleDelete, handleSaveEdit,
   } = useChatActions(roomId, addMessage, setMessageReactions);
-  const { data: greeting, mutate: refreshGreeting } = useSWR(
+  const { data: greetingOptions, mutate: refreshGreeting } = useSWR(
     roomId && room && currentUserID ? ['community-greeting', currentUserID, roomId] : null,
     () => getCommunityGreeting(roomId!),
   );
+  const [dismissedGreetingKey, setDismissedGreetingKey] = useState<string | null>(null);
+  const greetingDismissalKey = roomId && currentUserID && greetingOptions
+    ? `community-greeting-dismissed:${currentUserID}:${roomId}:${greetingOptions.welcomeMessageID}`
+    : null;
+  const greeting = greetingDismissalKey
+    && greetingDismissalKey !== dismissedGreetingKey
+    && localStorage.getItem(greetingDismissalKey) !== 'true'
+    ? greetingOptions
+    : null;
+  const skipGreeting = async () => {
+    if (!greetingDismissalKey) return;
+    localStorage.setItem(greetingDismissalKey, 'true');
+    setDismissedGreetingKey(greetingDismissalKey);
+  };
   const latestJoinNotice = messages.reduce<string | undefined>(
     (latest, message) => message.isCommunityWelcome ? message.ID : latest,
     undefined,
@@ -423,6 +437,7 @@ export const CommunityRoomPage = () => {
               hint="スタンプで歓迎しましょう"
               stamps={greeting.stamps}
               onSend={(stampID) => sendGreeting(greeting.welcomeMessageID, stampID)}
+              onSkip={skipGreeting}
             />
           </div>
         )}
