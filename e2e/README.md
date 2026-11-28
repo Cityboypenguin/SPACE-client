@@ -55,6 +55,15 @@ e2e/
 | `user/community-flow.spec.ts` | コミュニティ作成→一覧表示→チャットルーム表示 |
 | `user/search.spec.ts` | ユーザー検索（該当なしケース） |
 | `admin/navigation-smoke.spec.ts` | 動的IDが不要な管理画面が認証済みで表示できるか一通り確認 |
+| `video/playback-retry.spec.ts` | 再生URLの期限を3秒として、途中停止→期限切れ→再開時403→再試行でURL再取得・停止位置からの再生を確認 |
+
+動画の期限切れ再試行テストは、Viteとインストール済みGoogle Chromeだけで実行できる。
+GraphQLと動画のRange応答はPlaywrightで差し替え、実際のMP4と共通の`VideoPlayer`を使う。
+クラウドストレージの署名・認可自体は検証対象外。
+
+```bash
+npx playwright test e2e/video/playback-retry.spec.ts --project=video
+```
 
 ⚠️ **既知の制約**
 - `community-flow.spec.ts` はコミュニティを作成するが、削除APIが存在しないため

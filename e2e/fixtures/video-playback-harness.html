@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+  <head><meta charset="UTF-8"><title>動画再試行テスト</title></head>
+  <body>
+    <div id="root" style="width:640px"></div>
+    <script type="module">
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { VideoPlayer } from '/src/components/molecules/VideoPlayer.tsx';
+      createRoot(document.getElementById('root')).render(React.createElement(VideoPlayer, {
+        video: {
+          ID: 'expiry-test', status: 'AVAILABLE', thumbnailUrl: null,
+          durationMs: 61000, width: 640, height: 360, sizeBytes: 436000,
+          hasAudio: true, expiresAt: '2099-01-01T00:00:00Z', retentionDays: 60,
+        },
+      }));
+    </script>
+  </body>
+</html>
