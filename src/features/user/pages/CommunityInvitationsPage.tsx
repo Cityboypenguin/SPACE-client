@@ -28,9 +28,14 @@ export const CommunityInvitationsPage = () => {
   // community_invitations_changed（refreshInvitationCaches）でもその場で取り直す。
   const { data, error, isLoading, mutate } = useSWR(
     userId ? ['received-invitations', userId, page] : null,
-    () => receivedInvitations(pageSize, page * pageSize),
+    async () => ({ ...(await receivedInvitations(pageSize, page * pageSize)), requestedPage: page }),
     { revalidateOnFocus: true, keepPreviousData: true },
   );
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1;
+
+  if (data?.requestedPage === page && page > 0 && (data.items.length === 0 || page >= totalPages)) {
+    setPage(Math.max(0, Math.min(page - 1, totalPages - 1)));
+  }
 
   const respond = async (id: string, communityName: string, accept: boolean) => {
     if (busyID) return;
@@ -62,8 +67,6 @@ export const CommunityInvitationsPage = () => {
       setBusyID('');
     }
   };
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1;
-
   return (
     <div>
       <UserSidebar />

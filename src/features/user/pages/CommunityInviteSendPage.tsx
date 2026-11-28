@@ -89,11 +89,16 @@ export const CommunityInviteSendPage = () => {
     { revalidateOnFocus: true, keepPreviousData: true },
   );
   // 送った招待。相手の参加・辞退はサーバーから community_invitations_changed で知らされる。
-  const { data: sent, error: sentError, isLoading, mutate } = useSWR(
+  const { data: sentResponse, error: sentError, isLoading, mutate } = useSWR(
     userId && roomID ? ['sent-community-invitations', userId, roomID, tab, page] : null,
-    () => sentInvitations(roomID!, tab === 'history', pageSize + 1, page * pageSize),
+    async () => ({
+      items: await sentInvitations(roomID!, tab === 'history', pageSize + 1, page * pageSize),
+      requestedPage: page,
+    }),
     { revalidateOnFocus: true, keepPreviousData: true },
   );
+  const sent = sentResponse?.items;
+  if (sentResponse?.requestedPage === page && page > 0 && sent.length === 0) setPage(page - 1);
 
   const run = async (action: () => Promise<void>, fallback: string) => {
     if (busy) return;
