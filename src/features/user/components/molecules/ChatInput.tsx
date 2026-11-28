@@ -1,3 +1,6 @@
+import { ACCEPTED_VIDEO_TYPES, isVideoFile } from '../../../../lib/video/constants';
+import type { VideoDraftController } from '../../hooks/useVideoDraft';
+import { VideoDraftPanel } from './VideoDraftPanel';
 import { useRef, useEffect, useState } from 'react';
 import { AppSwal } from '../../../../lib/swal';
 import styles from '../ChatRoom.module.css';
@@ -56,14 +59,17 @@ type Props = {
   // スタンプだけのメッセージを送れるルームだけが渡す。stampOptions は送れるスタンプのID。
   stampOptions?: string[];
   onSendStamp?: (stampID: string) => void;
+  // 動画（1本まで）。渡したルームだけ動画を送れる。画像とは同時に送れない。
+  videoDraft?: VideoDraftController;
 };
 
 export const ChatInput = ({
   onCreateThread, value, onChange, onSubmit, onFileSelect, selectedFiles, disabled, isBlocked,
   replyTarget, onCancelReply, mentionCandidates = [], onMentionSelect, onMentionQueryChange,
-  stampOptions = [], onSendStamp,
+  stampOptions = [], onSendStamp, videoDraft,
 }: Props) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasVideo = videoDraft?.hasVideo ?? false;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const prevDisabledRef = useRef(disabled);
   const composingRef = useRef(false);
@@ -140,7 +146,35 @@ export const ChatInput = ({
     };
   }, [selectedFiles]);
 
+  // addFiles は添付ボタン・ドラッグ＆ドロップ・貼り付けの共通の入口。動画が混ざっていれば
+  // 動画として扱う（動画は1本だけで、画像とは一緒に送らない）。
   const addFiles = (incoming: File[]) => {
+    const videos = incoming.filter(isVideoFile);
+    if (videos.length > 0) {
+      if (!videoDraft) {
+        alert('ここには動画を送れません。');
+        return;
+      }
+      if (incoming.length > 1) {
+        alert('動画は1本だけ、画像とは別に選んでください。');
+        return;
+      }
+      if (hasVideo) {
+        alert('動画は1本までです。');
+        return;
+      }
+      if (selectedFiles.length > 0) {
+        alert('画像と動画は同時に送れません。');
+        return;
+      }
+      videoDraft.select(videos[0]);
+      textareaRef.current?.focus();
+      return;
+    }
+    if (hasVideo) {
+      alert('画像と動画は同時に送れません。');
+      return;
+    }
     const invalid = incoming.find((f) => !ACCEPTED_FILE_TYPES.includes(f.type));
     if (invalid) {
       alert('JPEG・PNG・GIF・WebP・SVG のみ送信できます。');
@@ -210,7 +244,9 @@ export const ChatInput = ({
   const isOverLimit = messageLength > MAX_MESSAGE_LENGTH;
   // 上限の90%を超えたあたりから残り文字数を意識してもらうためカウンタを表示する。
   const isNearOrOverLimit = messageLength > MAX_MESSAGE_LENGTH * 0.9;
-  const canSubmit = !disabled && !isBlocked && !isOverLimit && (value.trim() !== '' || selectedFiles.length > 0);
+  // 動画の圧縮中・アップロード中は送らせない（二重送信と、動画抜きで送ってしまうのを防ぐ）。
+  const canSubmit = !disabled && !isBlocked && !isOverLimit && !(videoDraft?.busy ?? false)
+    && (value.trim() !== '' || selectedFiles.length > 0 || videoDraft?.state.status === 'ready');
 
   // フォームのnative submit（例: テスト・支援技術等からの直接submit）でも、送信中
   // （disabled）や文字数超過時に親のonSubmitが呼ばれないよう、ここでもcanSubmitを見る。
@@ -313,13 +349,18 @@ export const ChatInput = ({
           )}
         </div>
       )}
+      {videoDraft && <VideoDraftPanel draft={videoDraft} />}
       <form onSubmit={handleFormSubmit} className={styles.inputForm}>
         <button
           type="button"
           aria-label="ファイルを添付"
           onClick={() => fileInputRef.current?.click()}
-          disabled={disabled || isBlocked || selectedFiles.length >= MAX_FILES}
-          title={isBlocked ? 'このルームには送信できないため添付できません' : `ファイルを添付 (${selectedFiles.length}/${MAX_FILES})`}
+          disabled={disabled || isBlocked || selectedFiles.length >= MAX_FILES || hasVideo}
+          title={isBlocked
+            ? 'このルームには送信できないため添付できません'
+            : videoDraft
+              ? `画像（${selectedFiles.length}/${MAX_FILES}）または動画（1本・60秒まで）を添付`
+              : `ファイルを添付 (${selectedFiles.length}/${MAX_FILES})`}
           className={`${styles.attachButton} ${(disabled || isBlocked || selectedFiles.length >= MAX_FILES) ? styles.attachBtnDisabled : styles.attachBtnEnabled}`}
         >
           <img
@@ -348,7 +389,7 @@ export const ChatInput = ({
           ref={fileInputRef}
           type="file"
           multiple
-          accept={ACCEPTED_FILE_TYPES.join(',')}
+          accept={[...ACCEPTED_FILE_TYPES, ...(videoDraft ? ACCEPTED_VIDEO_TYPES : [])].join(',')}
           onChange={handleFileChange}
           className={styles.hiddenInput}
         />

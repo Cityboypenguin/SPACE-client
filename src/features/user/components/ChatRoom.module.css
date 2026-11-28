@@ -581,7 +581,7 @@
 
 .scrollToLatest {
   position: absolute;
-  bottom: 12px;
+  bottom: calc(12px + var(--chat-welcome-panel-space, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
@@ -1386,3 +1386,9 @@
 .messageMenu .messageMenuDropdown { transform: translateX(var(--picker-shift-x, 0px)); }
 
 .reactionPicker > .reactionPickerButton > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* メッセージに付いた動画。吹き出しの幅に収める。 */
+.videoWrap {
+  width: min(320px, 70vw);
+  margin-top: 6px;
+}
