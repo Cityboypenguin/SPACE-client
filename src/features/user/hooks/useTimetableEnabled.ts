@@ -11,7 +11,21 @@ export const refreshTimetableStatus = () => {
   void mutate(KEY);
 };
 
+export type TimetableStatus = 'loading' | 'enabled' | 'disabled' | 'error';
+
 export const useTimetableEnabled = () => {
-  const { data, isLoading } = useSWR(KEY, getTimetableEnabled);
-  return { enabled: data !== false, isLoading: isLoading && data === undefined };
+  const { data, error, isLoading, mutate: revalidate } = useSWR(KEY, getTimetableEnabled);
+  const status: TimetableStatus = error
+    ? 'error'
+    : isLoading || data === undefined
+      ? 'loading'
+      : data
+        ? 'enabled'
+        : 'disabled';
+  return {
+    enabled: status === 'enabled',
+    isLoading: status === 'loading',
+    status,
+    retry: () => { void revalidate(); },
+  };
 };

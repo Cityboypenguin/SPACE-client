@@ -40,7 +40,7 @@ import { withLikeToggled } from '../../../lib/postUtils';
 const LIMIT = 20;
 
 export const UserDashboard = () => {
-  const { enabled: timetableEnabled, isLoading: timetableStatusLoading } = useTimetableEnabled();
+  const { status: timetableStatus } = useTimetableEnabled();
   const navigate = useNavigate();
   const location = useLocation();
   const { userId } = useAuth();
@@ -317,8 +317,8 @@ export const UserDashboard = () => {
       <ProfileTimetableButton
         onClick={() => setIsTimetableOpen(true)}
         compact
-        disabled={timetableStatusLoading || !timetableEnabled}
-        title={!timetableEnabled ? '時間割はメンテナンス中です' : timetableStatusLoading ? '時間割の状態を確認中です' : undefined}
+        disabled={timetableStatus !== 'enabled'}
+        title={timetableStatus === 'error' ? '時間割の状態を確認できません' : timetableStatus === 'disabled' ? '時間割はメンテナンス中です' : undefined}
       />
       {/* <ProfilePillButton to="/mypage/followers" icon={followerIcon} label="フォロワー" themedIcon /> */}
     </div>
@@ -413,7 +413,7 @@ export const UserDashboard = () => {
           />
         )}
 
-        {profile && userId && isTimetableOpen && timetableEnabled && !timetableStatusLoading && (
+        {profile && userId && isTimetableOpen && timetableStatus === 'enabled' && (
           <PublicTimetableOverlay
             userId={userId}
             userName={profile.user.name}

@@ -61,7 +61,7 @@ const TimetablePage = lazy(() =>
   import('../pages/TimetablePage').then((m) => ({ default: m.TimetablePage })),
 );
 const TimetableMaintenanceGuard = lazy(() =>
-  import('../pages/TimetableMaintenanceGuard').then((m) => ({ default: m.TimetableMaintenanceGuard })),
+  import('../pages/TimetableAvailabilityGate').then((m) => ({ default: m.TimetableAvailabilityGate })),
 );
 const CourseSearchPage = lazy(() =>
   import('../pages/CourseSearchPage').then((m) => ({ default: m.CourseSearchPage })),

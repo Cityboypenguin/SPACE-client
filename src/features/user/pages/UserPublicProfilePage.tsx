@@ -35,7 +35,7 @@ import { AppSwal } from '../../../lib/swal';
 import { withLikeToggled } from '../../../lib/postUtils';
 
 export const UserPublicProfilePage = () => {
-  const { enabled: timetableEnabled, isLoading: timetableStatusLoading } = useTimetableEnabled();
+  const { status: timetableStatus } = useTimetableEnabled();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile, loading, error } = useProfile(id);
@@ -338,8 +338,8 @@ export const UserPublicProfilePage = () => {
         {!isBlocked && (
           <ProfileTimetableButton
             onClick={() => setIsTimetableOpen(true)}
-            disabled={timetableStatusLoading || !timetableEnabled}
-            title={!timetableEnabled ? '時間割はメンテナンス中です' : timetableStatusLoading ? '時間割の状態を確認中です' : undefined}
+            disabled={timetableStatus !== 'enabled'}
+            title={timetableStatus === 'error' ? '時間割の状態を確認できません' : timetableStatus === 'disabled' ? '時間割はメンテナンス中です' : undefined}
           />
         )}
         <ProfilePillButton
@@ -439,7 +439,7 @@ export const UserPublicProfilePage = () => {
         />
       )}
 
-      {profile && isTimetableOpen && timetableEnabled && !timetableStatusLoading && (
+      {profile && isTimetableOpen && timetableStatus === 'enabled' && (
         <PublicTimetableOverlay
           userId={profile.user.ID}
           userName={profile.user.name}
