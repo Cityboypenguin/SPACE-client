@@ -42,7 +42,7 @@ export const AdminVideo = ({ video }: { video: Video }) => {
     }
   };
   return (
-    <div>
+    <div onClick={(e) => e.stopPropagation()}>
       <VideoPlayer video={removed ? { ...video, status: 'REMOVED' } : video} requestPlayback={adminPlayback} adminView />
       {!removed && (
         <div className={styles.buttonRowCompact}>

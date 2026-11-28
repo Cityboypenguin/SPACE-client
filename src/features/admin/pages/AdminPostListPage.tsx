@@ -7,6 +7,7 @@ import { AdminPageSizeSelect } from '../components/molecules/AdminPageSizeSelect
 import { AdminPagination } from '../components/molecules/AdminPagination';
 import { UserAvatar } from '../../../components/atoms/UserAvatar';
 import { UserNameLink } from '../../../components/atoms/UserNameLink';
+import { AdminVideo } from '../components/molecules/AdminVideo';
 import { PostMediaGrid } from '../../../components/molecules/PostMediaGrid';
 import styles from '../styles/AdminShared.module.css';
 
@@ -104,6 +105,12 @@ const ReplyItem = ({
       {reply.media && reply.media.length > 0 && (
         <div style={{ marginTop: '6px' }}>
           <PostMediaGrid media={reply.media} />
+        </div>
+      )}
+
+      {reply.video && (
+        <div style={{ marginTop: '6px' }}>
+          <AdminVideo key={reply.video.ID} video={reply.video} />
         </div>
       )}
 
@@ -372,7 +379,7 @@ export const AdminPostListPage = () => {
                     )}
 
                     {/* メディア存在バッジ */}
-                    {post.media && post.media.length > 0 && (
+                    {((post.media?.length ?? 0) > 0 || post.video) && (
                       <div style={{ paddingLeft: '40px', marginBottom: '6px' }}>
                         <span
                           style={{
@@ -387,7 +394,7 @@ export const AdminPostListPage = () => {
                             gap: '4px',
                           }}
                         >
-                          <img src={pictureIcon} alt="メディア" width={14} height={14} /> 添付メディア {post.media.length}件
+                          <img src={pictureIcon} alt="メディア" width={14} height={14} /> {post.video ? '添付動画 1件' : `添付メディア ${post.media.length}件`}
                         </span>
                       </div>
                     )}
@@ -505,6 +512,11 @@ export const AdminPostListPage = () => {
                         >
                           {detailData.rootPost.content}
                         </div>
+                        {detailData.rootPost.video && (
+                          <div style={{ marginTop: '6px' }}>
+                            <AdminVideo key={detailData.rootPost.video.ID} video={detailData.rootPost.video} />
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -573,6 +585,12 @@ export const AdminPostListPage = () => {
                     {detailData.media && detailData.media.length > 0 && (
                       <div style={{ marginBottom: '10px' }}>
                         <PostMediaGrid media={detailData.media} />
+                      </div>
+                    )}
+
+                    {detailData.video && (
+                      <div style={{ marginBottom: '10px' }}>
+                        <AdminVideo key={detailData.video.ID} video={detailData.video} />
                       </div>
                     )}
 
