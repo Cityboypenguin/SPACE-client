@@ -153,6 +153,14 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
           src={src ?? undefined}
           poster={video.thumbnailUrl ? storageUrl(video.thumbnailUrl) : undefined}
           controls
+          // 保存の導線を出さない。ブラウザーの「ダウンロード」ボタン・右クリックの
+          // 「動画を保存」・ピクチャーインピクチャー・外部機器への送出を消す。
+          // 技術的に完全には防げない（画面録画や開発者ツール）ので、本命はサーバー側の
+          // 再生用URLの寿命を短くしていること（usecase/video の playbackURLTTL）。
+          controlsList="nodownload noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          onContextMenu={(e) => e.preventDefault()}
           playsInline
           preload="none"
           onPlay={() => claimPlayback(stop)}
