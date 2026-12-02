@@ -296,6 +296,8 @@ export type VideoLimitsInput = {
 export type VideoStatus =
   | 'AVAILABLE'
   | 'EXPIRED'
+  | 'FAILED'
+  | 'PROCESSING'
   | 'REMOVED';
 
 export type VideoUploadInput = {

@@ -66,6 +66,17 @@
   font-size: 12px;
 }
 
+/* 作り直しの途中（サーバーで処理中）の印。 */
+.processingBadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+}
+
 .errorText {
   position: absolute;
   right: 8px;

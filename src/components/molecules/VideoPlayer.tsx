@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { storageUrl } from '../../lib/storage';
-import { expiredMessage, type Video } from '../../lib/video/fields';
+import { expiredMessage, FAILED_MESSAGE, PROCESSING_MESSAGE, type Video } from '../../lib/video/fields';
 import { requestVideoPlayback } from '../../features/user/api/video';
 import styles from './VideoPlayer.module.css';
 
@@ -49,6 +49,12 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
   // 一覧を開いた後に期限が来た（再生しようとして分かった）とき true にする。
   const [expiredSinceLoad, setExpiredSinceLoad] = useState(false);
   const expired = video.status === 'EXPIRED' || expiredSinceLoad;
+  // 作り直せなかったと再生しようとして分かったとき true にする。
+  const [failedSinceLoad, setFailedSinceLoad] = useState(false);
+  const failed = video.status === 'FAILED' || failedSinceLoad;
+  // 作り直しの途中。再生ボタンは出しておき、押した時点で済んでいればそのまま再生する
+  // （状態を見に行くための問い合わせを繰り返さない）。済んでいなければその旨を出す。
+  const processing = video.status === 'PROCESSING';
   const resumeAtRef = useRef(0);
 
   // stop は再生をやめ、src を外して取得を止める（別の動画が再生されたとき）。
@@ -93,7 +99,16 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
         releasePlayback(stop);
         return;
       }
-      setErrorMessage(message.includes('削除されました') ? 'この動画は削除されました。' : '動画を読み込めませんでした。通信環境を確認してもう一度お試しください。');
+      if (message.includes('処理できなかった')) {
+        setFailedSinceLoad(true);
+        releasePlayback(stop);
+        return;
+      }
+      setErrorMessage(
+        message.includes('処理しています') ? PROCESSING_MESSAGE
+          : message.includes('削除されました') ? 'この動画は削除されました。'
+            : '動画を読み込めませんでした。通信環境を確認してもう一度お試しください。',
+      );
       setPhase('error');
     }
   }, [video.ID, stop, requestPlayback]);
@@ -117,9 +132,18 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
 
   const aspect = video.width > 0 && video.height > 0 ? `${video.width} / ${video.height}` : '16 / 9';
 
-  const adminLabel = adminView && video.status !== 'AVAILABLE'
+  const adminLabel = adminView && (video.status === 'EXPIRED' || video.status === 'REMOVED')
     ? (video.status === 'EXPIRED' ? `保存期間（${video.retentionDays}日間）が終了した動画です（管理者のみ再生できます）` : '外された動画です（管理者のみ再生できます）')
     : null;
+
+  // 作り直せなかった動画は管理者にも再生させない（作り直す前のファイルは配らない）。
+  if (failed) {
+    return (
+      <div className={`${styles.notice} ${className ?? ''}`} role="status">
+        {FAILED_MESSAGE}
+      </div>
+    );
+  }
 
   if (expired && !adminView) {
     return (
@@ -184,6 +208,7 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
             <img src={storageUrl(video.thumbnailUrl)} alt="" className={styles.posterImage} loading="lazy" decoding="async" />
           )}
           <span className={styles.playIcon} aria-hidden="true">{phase === 'loading' ? '…' : phase === 'error' ? '↻' : '▶'}</span>
+          {processing && phase !== 'error' && <span className={styles.processingBadge}>準備中</span>}
           <span className={styles.duration}>{formatDuration(video.durationMs)}</span>
           {phase === 'error' && <span className={styles.errorText}>{errorMessage}</span>}
         </button>

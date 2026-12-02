@@ -3,12 +3,14 @@ import { graphql } from '../../generated';
 // 投稿・メッセージに付いた動画の形。投稿・チャット・管理画面で共通なので、型と
 // 選択セットをここに集約する（lib/media.ts と同じ方針）。
 
-export type VideoStatus = 'AVAILABLE' | 'EXPIRED' | 'REMOVED';
+// PROCESSING はサーバーで作り直している途中（作り直すまで再生できない）。
+// FAILED はサーバーで作り直せなかった（再生できない）。
+export type VideoStatus = 'AVAILABLE' | 'EXPIRED' | 'REMOVED' | 'PROCESSING' | 'FAILED';
 
 export type Video = {
   ID: string;
   status: VideoStatus;
-  // 再生できる状態のときだけ入る（期限付きの署名付きURL）。
+  // 再生できる状態と、作り直しの途中（PROCESSING）のときだけ入る（期限付きの署名付きURL）。
   thumbnailUrl?: string | null;
   durationMs: number;
   width: number;
@@ -53,6 +55,10 @@ export type VideoInput = {
   objectKey: string;
   thumbnailObjectKey: string;
 };
+
+// 作り直しの途中・作り直せなかった動画の文言。
+export const PROCESSING_MESSAGE = '動画を準備しています。しばらくしてからもう一度お試しください。';
+export const FAILED_MESSAGE = 'この動画は処理できなかったため再生できません。';
 
 // expiredMessage は期限切れの動画の位置に出す文言。日数はサーバーの設定に従う。
 export const expiredMessage = (retentionDays: number) =>
