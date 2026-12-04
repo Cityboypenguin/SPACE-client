@@ -107,7 +107,9 @@ export const VideoPlayer = ({ video, className, requestPlayback = requestVideoPl
       setErrorMessage(
         message.includes('処理しています') ? PROCESSING_MESSAGE
           : message.includes('削除されました') ? 'この動画は削除されました。'
-            : '動画を読み込めませんでした。通信環境を確認してもう一度お試しください。',
+            // 運用で動画の再生を止めている（サーバーの緊急停止）。通信の問題と取り違えないよう分ける。
+            : message.includes('停止しています') ? '動画の再生は現在停止しています。しばらくしてからお試しください。'
+              : '動画を読み込めませんでした。通信環境を確認してもう一度お試しください。',
       );
       setPhase('error');
     }
