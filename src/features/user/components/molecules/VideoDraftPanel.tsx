@@ -8,6 +8,9 @@ const PHASE_LABEL = {
   thumbnail: 'サムネイルを作っています',
 } as const;
 
+// 動画の保存や学外への流出は技術的に完全には防げない。投稿する人に、圧縮を待つ間に伝える。
+const LEAK_NOTICE = '投稿した動画は、見た人に保存・録画され、学外に出てしまう可能性があります。公開してよい内容か確認してから投稿してください。';
+
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 const formatSize = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)}MB`;
@@ -40,6 +43,7 @@ export const VideoDraftPanel = ({ draft }: Props) => {
         </div>
         <progress className={styles.progress} max={1} />
         <p className={styles.hint}>長さ（60秒まで）・解像度・形式を確かめてから圧縮します。</p>
+        <p className={styles.notice}>{LEAK_NOTICE}</p>
       </div>
     );
   }
@@ -55,6 +59,7 @@ export const VideoDraftPanel = ({ draft }: Props) => {
         </div>
         <progress className={styles.progress} value={state.phase === 'compressing' ? state.progress : undefined} max={1} />
         <p className={styles.hint}>圧縮は端末の中で行います。終わるまでこの画面を開いたままにしてください。</p>
+        <p className={styles.notice}>{LEAK_NOTICE}</p>
       </div>
     );
   }

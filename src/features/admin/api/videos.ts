@@ -13,6 +13,7 @@ const SETTINGS_FIELDS = graphql(`
     lifecycleBackstopDays
     maxFileBytes
     maxDurationSeconds
+    suspended
   }
 `);
 
@@ -75,6 +76,12 @@ const UpdateLimitsDocument = graphql(`
   }
 `);
 
+const SetSuspendedDocument = graphql(`
+  mutation AdminSetVideoSuspended($suspended: Boolean!) {
+    adminSetVideoSuspended(suspended: $suspended) { ...AdminVideoSettingsFields }
+  }
+`);
+
 const RemoveVideoDocument = graphql(`
   mutation AdminRemoveVideo($videoID: ID!) {
     adminRemoveVideo(videoID: $videoID)
@@ -105,6 +112,7 @@ export type AdminVideoSettings = {
   lifecycleBackstopDays: number;
   maxFileBytes: number;
   maxDurationSeconds: number;
+  suspended: boolean;
 };
 
 export type AdminVideoStats = {
@@ -150,6 +158,11 @@ export const updateVideoRetention = async (days: number, expected: number, token
 export const updateVideoLimits = async (input: VideoLimitsInput, token: string): Promise<AdminVideoSettings> => {
   const data = await requestDoc(UpdateLimitsDocument, { input }, token);
   return data.adminUpdateVideoLimits as AdminVideoSettings;
+};
+
+export const setVideoSuspended = async (suspended: boolean, token: string): Promise<AdminVideoSettings> => {
+  const data = await requestDoc(SetSuspendedDocument, { suspended }, token);
+  return data.adminSetVideoSuspended as AdminVideoSettings;
 };
 
 export const removeVideo = async (videoID: string, token: string): Promise<boolean> => {
