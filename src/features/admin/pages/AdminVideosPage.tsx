@@ -5,12 +5,14 @@ import {
   getVideoStats,
   previewVideoRetention,
   updateVideoLimits,
+  setVideoSuspended,
   updateVideoRetention,
   type AdminVideoStats,
   type RetentionPreview,
   type VideoLimitsInput,
 } from '../api/videos';
 import { toUserMessage } from '../../../lib/errorMessages';
+import { AppSwal } from '../../../lib/swal';
 import styles from '../styles/AdminShared.module.css';
 
 const formatBytes = (bytes: number) => {
@@ -106,6 +108,32 @@ export const AdminVideosPage = () => {
     }
   };
 
+  const handleToggleSuspended = async () => {
+    if (!stats) return;
+    const next = !stats.settings.suspended;
+    const res = await AppSwal.fire({
+      text: next
+        ? '動画の投稿と再生を止めます。利用者は動画を投稿・再生できなくなります（管理者の確認と、他の機能は止まりません）。よろしいですか？'
+        : '動画の投稿と再生を再開します。よろしいですか？',
+      confirmButtonText: next ? '止める' : '再開する',
+      cancelButtonText: 'やめる',
+      showCancelButton: true,
+    });
+    if (!res.isConfirmed) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await setVideoSuspended(next, token);
+      setMessage(next ? '動画の投稿と再生を止めました。' : '動画の投稿と再生を再開しました。');
+      await load();
+    } catch (err) {
+      setError(toUserMessage(err, err instanceof Error ? err.message : '切り替えられませんでした。'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const setLimit = (key: keyof VideoLimitsInput) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value);
     setLimits((prev) => (prev ? { ...prev, [key]: Number.isFinite(v) ? v : 0 } : prev));
@@ -125,6 +153,25 @@ export const AdminVideosPage = () => {
           !error && <p className={styles.cellMuted}>読み込み中...</p>
         ) : (
           <>
+            <section className={styles.card}>
+              <h2 className={styles.cardTitle}>動画の投稿・再生</h2>
+              <p className={stats.settings.suspended ? styles.formError : styles.helpText} role="status">
+                {stats.settings.suspended
+                  ? '現在、動画の投稿と再生を止めています。'
+                  : '現在、動いています。重大な問題が起きたときは、ここから動画の投稿と再生だけを止められます（他の機能は止まりません）。'}
+              </p>
+              <div className={styles.buttonRow}>
+                <button
+                  type="button"
+                  className={stats.settings.suspended ? styles.primaryButton : styles.dangerButton}
+                  onClick={handleToggleSuspended}
+                  disabled={busy}
+                >
+                  {stats.settings.suspended ? '再開する' : '動画の投稿と再生を止める'}
+                </button>
+              </div>
+            </section>
+
             <section className={styles.card}>
               <h2 className={styles.cardTitle}>保存の状況</h2>
               <table className={styles.infoTable}>
