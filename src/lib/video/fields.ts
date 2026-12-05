@@ -19,6 +19,8 @@ export type Video = {
   hasAudio: boolean;
   expiresAt: string;
   retentionDays: number;
+  // 管理者が外した動画を元に戻せる期限。管理者が見るときで、戻せるものだけ入る。
+  restorableUntil?: string | null;
 };
 
 export const VideoFieldsFragment = graphql(`
@@ -33,6 +35,7 @@ export const VideoFieldsFragment = graphql(`
     hasAudio
     expiresAt
     retentionDays
+    restorableUntil
   }
 `);
 
