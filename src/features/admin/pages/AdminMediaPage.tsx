@@ -4,6 +4,7 @@ import { AdminHeader } from '../components/organisms/AdminHeader';
 import { AdminPagination } from '../components/molecules/AdminPagination';
 import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { AdminVideo } from '../components/molecules/AdminVideo';
+import { AdminModerationPanel } from '../components/molecules/AdminModerationPanel';
 import {
   listImages,
   listRemovedImages,
@@ -343,6 +344,8 @@ export const AdminMediaPage = () => {
           DM 以外に上がっている画像と動画を、新しい順にまとめて表示します。画像を押すと大きく表示し、← → で次の画像へ進めます。
           通報は画像・動画が付いている投稿・メッセージ・利用者などに対して行います。公開を停止した画像は「公開停止中の画像」から元に戻せます。
         </p>
+
+        <AdminModerationPanel />
 
         <div className={courseStyles.toolbar}>
           {KINDS.map((k) => (
