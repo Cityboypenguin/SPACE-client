@@ -9,6 +9,7 @@ import { getPostByID, getPostReplies, adminDeletePost, type Post, type Media } f
 import { useToast } from '../../../context/useToast';
 import { ChevronLeft } from '../../../components/atoms/ChevronLeft';
 import { PostMediaGrid } from '../../../components/molecules/PostMediaGrid';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { AdminVideo } from '../components/molecules/AdminVideo';
 import styles from '../styles/AdminShared.module.css';
 
@@ -147,14 +148,17 @@ export const AdminPostDetailPage = () => {
                 </div>
 
                 {!isDeleted && (
-                  <button
-                    type="button"
-                    onClick={handleMainDelete}
-                    className={styles.primaryButton}
-                    style={{ backgroundColor: '#ef4444' }}
-                  >
-                    削除
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <AdminReportButton targetType="POST" targetID={post.ID} preview={post.content} className={styles.paginationButton} />
+                    <button
+                      type="button"
+                      onClick={handleMainDelete}
+                      className={styles.primaryButton}
+                      style={{ backgroundColor: '#ef4444' }}
+                    >
+                      削除
+                    </button>
+                  </div>
                 )}
               </div>
 

@@ -17,6 +17,23 @@ const getTargetUrl = (report: ReportDetail) => {
   return null;
 };
 
+// 通報者。管理者の通報は管理者の名前を出す（利用者のページは無い）。
+const ReporterCell = ({ report }: { report: ReportDetail }) => {
+  if (report.reporterKind === 'ADMINISTRATOR') {
+    return <>管理者: {report.reporterAdministrator?.name ?? '（削除済みの管理者）'}</>;
+  }
+  const reporter = report.reporter;
+  if (!reporter) return <>不明</>;
+  // 退会済みの通報者は利用者ページが無いのでリンクにしない
+  if (reporter.accountID === 'deleted-account') return <>{reporter.name}</>;
+  return (
+    <>
+      <Link to={`/admin/users/${reporter.ID}`} style={linkStyle}>{reporter.name}</Link>
+      {` (@${reporter.accountID})`}
+    </>
+  );
+};
+
 export const AdminReportDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -52,8 +69,6 @@ export const AdminReportDetailPage: React.FC = () => {
   };
 
   const targetUrl = report && getTargetUrl(report);
-  // 退会済みの通報者は利用者ページが無いのでリンクにしない
-  const reporterHasPage = report && report.reporter.accountID !== 'deleted-account';
 
   return (
     <div>
@@ -97,14 +112,7 @@ export const AdminReportDetailPage: React.FC = () => {
                 <tr className={styles.tableRow}>
                   <th className={styles.detailTableHeader}>通報者</th>
                   <td className={styles.tableCellBody}>
-                    {reporterHasPage ? (
-                      <>
-                        <Link to={`/admin/users/${report.reporter.ID}`} style={linkStyle}>{report.reporter.name}</Link>
-                        {` (@${report.reporter.accountID})`}
-                      </>
-                    ) : (
-                      report.reporter.name
-                    )}
+                    <ReporterCell report={report} />
                   </td>
                 </tr>
                 <tr className={styles.tableRow}>

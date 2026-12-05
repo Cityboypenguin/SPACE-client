@@ -222,6 +222,9 @@ export const ReportsPage: React.FC = () => {
                   <tr key={report.ID} className={styles.tableRow}>
                     <td className={styles.tableCellLarge}>
                       {targetTypeJa[report.targetType?.toUpperCase()] || report.targetType}
+                      {report.reporterKind === 'ADMINISTRATOR' && (
+                        <div className={styles.cellMuted} style={{ marginTop: '4px', fontSize: '0.8rem' }}>管理者の通報</div>
+                      )}
                     </td>
 
                     <td className={styles.tableCellLarge}>

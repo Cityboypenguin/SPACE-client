@@ -6,6 +6,7 @@ import { MediaList } from '../../../user/components/molecules/ChatMessageMedia';
 import { ReplyQuote } from '../../../user/components/molecules/ChatReplyQuote';
 import { ReactionBar } from '../../../user/components/molecules/ChatReactionBar';
 import { FILES_REMOVED_TEXT } from '../../../user/constants/filesRemoved';
+import { AdminReportButton } from './AdminReportButton';
 import { AdminVideo } from './AdminVideo';
 import { renderChatText } from '../../../../lib/renderTextWithLinks';
 import chatStyles from '../../../user/components/ChatRoom.module.css';
@@ -145,6 +146,11 @@ export const AdminChatMessage = ({ msg, onDelete, deleting = false, onOpenThread
             {isEdited && <span>編集済み（{formatDateTime(msg.updatedAt)}）</span>}
             {isStamp && <span>スタンプ</span>}
             {/* スレッドの案内は消すと親チャットから辿れなくなるので、削除の対象にしない */}
+            {msg.thread ? (
+              <AdminReportButton targetType="THREAD" targetID={msg.thread.roomID} preview={msg.thread.title} className={styles.reportButton} />
+            ) : (
+              <AdminReportButton targetType="MESSAGE" targetID={msg.ID} preview={msg.content || undefined} className={styles.reportButton} />
+            )}
             {!isThread && (
               <button type="button" className={styles.deleteButton} onClick={onDelete} disabled={deleting}>
                 {deleting ? '削除中…' : '削除'}

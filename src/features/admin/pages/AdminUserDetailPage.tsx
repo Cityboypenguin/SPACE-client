@@ -5,6 +5,7 @@ import { adminGetBlockers, adminGetFavoriteUsers, type RelatedUser } from '../ap
 import { AdminHeader } from '../components/organisms/AdminHeader';
 import { AdminUserTimetableSection } from '../components/organisms/AdminUserTimetableSection';
 import { UserListItem } from '../../../components/molecules/UserListItem';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { ChevronLeft } from '../../../components/atoms/ChevronLeft';
 import styles from '../styles/AdminShared.module.css';
 
@@ -192,6 +193,9 @@ export const AdminUserDetailPage = () => {
               >
                 情報を編集
               </button>
+              {id && (
+                <AdminReportButton targetType="USER" targetID={id} className={styles.paginationButton} />
+              )}
             </div>
           </div>
 

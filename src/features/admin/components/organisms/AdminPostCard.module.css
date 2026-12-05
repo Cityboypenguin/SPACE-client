@@ -74,3 +74,21 @@
 .likeWrapper {
   pointer-events: none;
 }
+
+/* 管理者として通報する。いいねの後ろ（右端）に置く */
+.reportButton {
+  order: 1;
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--color-danger);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-danger);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.reportButton:hover {
+  background: var(--color-danger);
+  color: #fff;
+}
