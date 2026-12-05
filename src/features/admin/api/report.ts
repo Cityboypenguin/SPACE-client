@@ -1,6 +1,6 @@
 import { requestDoc } from '../../../lib/graphql';
 import { graphql } from '../../../generated';
-import type { ReportStatus, ReportTargetType } from '../../../generated/graphql';
+import type { ReportContains, ReporterKind, ReportStatus, ReportTargetType } from '../../../generated/graphql';
 import { ADMIN_TOKEN_KEY } from './auth';
 
 const getAdminToken = () => localStorage.getItem(ADMIN_TOKEN_KEY) ?? undefined;
@@ -249,8 +249,25 @@ export const removeReportNotificationRecipient = async (id: string): Promise<voi
   await requestDoc(RemoveReportNotificationRecipientDocument, { id }, getAdminToken());
 };
 
-export const getReports = async (filterStatus?: string, targetType?: string, limit = 20, offset = 0): Promise<ReportPage> => {
-  const filter: { status?: ReportStatus; targetType?: ReportTargetType } = {};
+// 通報の追加の絞り込み。contains は通報された内容に画像・動画が含まれるもの、
+// adminOnly は管理者からの通報だけ。
+export type { ReportContains };
+
+export type ReportListOptions = {
+  contains?: ReportContains;
+  adminOnly?: boolean;
+};
+
+export const getReports = async (
+  filterStatus?: string,
+  targetType?: string,
+  limit = 20,
+  offset = 0,
+  options: ReportListOptions = {},
+): Promise<ReportPage> => {
+  const filter: { status?: ReportStatus; targetType?: ReportTargetType; contains?: ReportContains; reporterKind?: ReporterKind } = {};
+  if (options.contains) filter.contains = options.contains;
+  if (options.adminOnly) filter.reporterKind = 'ADMINISTRATOR';
   if (filterStatus && filterStatus !== 'ALL') {
     filter.status = filterStatus as ReportStatus;
   }

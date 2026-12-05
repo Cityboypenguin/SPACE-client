@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { label: 'コミュニティ管理', path: '/admin/communities', icon: communityIcon, iconSize: 20 },
   { label: 'スタンプ・リアクション', path: '/admin/chat-stamps', emoji: '😊' },
   { label: '投稿管理', path: '/admin/posts', icon: postIcon, iconSize: 20 },
+  { label: '画像・動画', path: '/admin/media', emoji: '🖼️' },
   { label: '授業管理', path: '/admin/courses', icon: timetableIcon, iconSize: 20 },
   {
     label: '授業内チャット管理',
