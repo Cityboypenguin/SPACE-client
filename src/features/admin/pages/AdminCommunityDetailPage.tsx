@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { ChevronLeft } from '../../../components/atoms/ChevronLeft';
 import {
   getCommunity,
@@ -140,7 +141,8 @@ export const AdminCommunityDetailPage = () => {
 
         {error && <p className={styles.centerError}>{error}</p>}
         {success && <p className={styles.centerError} style={{ color: '#10b981' }}>{success}</p>}
-        <button
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button
             type="button"
             onClick={() => navigate('/admin/communities')}
             className={styles.paginationButton}
@@ -148,6 +150,8 @@ export const AdminCommunityDetailPage = () => {
           >
             <ChevronLeft /> 一覧に戻る
           </button>
+          {id && <AdminReportButton targetType="COMMUNITY" targetID={id} className={styles.paginationButton} />}
+        </div>
         {/* 情報の編集 → チャット履歴 → スレッド → メンバー一覧を縦に並べ、チャット履歴は横幅いっぱいに使う */}
         <div style={{ marginBottom: '32px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '16px' }}>コミュニティ情報の編集</h2>

@@ -1,13 +1,14 @@
 import { requestDoc } from '../../../lib/graphql';
 import { graphql } from '../../../generated';
 import type { ReportStatus, ReportTargetType } from '../../../generated/graphql';
-import { getUserToken } from '../../user/api/auth';
 import { ADMIN_TOKEN_KEY } from './auth';
 
 const getAdminToken = () => localStorage.getItem(ADMIN_TOKEN_KEY) ?? undefined;
 
 export type Report = {
   ID: string;
+  // USER（利用者の通報）か ADMINISTRATOR（管理者の通報）。
+  reporterKind: 'USER' | 'ADMINISTRATOR';
   targetType: string;
   targetID: string;
   reason: string;
@@ -53,7 +54,10 @@ export type ReportedVideo = {
 };
 
 export type ReportDetail = Report & {
-  reporter: { ID: string; name: string; accountID: string };
+  // 利用者の通報のときだけ入る。
+  reporter: { ID: string; name: string; accountID: string } | null;
+  // 管理者の通報のときだけ入る。管理者が削除済みなら null。
+  reporterAdministrator: { ID: string; name: string } | null;
 };
 
 export type ReportPage = { items: Report[]; total: number };
@@ -63,6 +67,7 @@ const SearchReportsDocument = graphql(`
     searchReports(filter: $filter, limit: $limit, offset: $offset) {
       items {
         ID
+        reporterKind
         targetType
         targetID
         reason
@@ -100,6 +105,7 @@ const GetReportDocument = graphql(`
   query GetReport($id: ID!) {
     getReport(id: $id) {
       ID
+      reporterKind
       targetType
       targetID
       reason
@@ -109,6 +115,10 @@ const GetReportDocument = graphql(`
         ID
         name
         accountID
+      }
+      reporterAdministrator {
+        ID
+        name
       }
       reportedContent {
         roomType
@@ -277,14 +287,18 @@ export const adminUpdateReportStatus = async (id: string, status: string) => {
   return data;
 };
 
-export const createReport = async (input: {
-  targetType: 'POST' | 'USER' | 'COMMENT' | 'PROMOTION' | 'COMMUNITY';
+export type AdminReportTargetType = ReportTargetType;
+
+// adminCreateReport は管理者として通報する。通報は利用者の通報と同じ一覧に入り、
+// 通報者は「管理者」と表示される。通報の受付を止めている間も送れる。
+export const adminCreateReport = async (input: {
+  targetType: ReportTargetType;
   targetID: string;
   reason: string;
   customReason: string | null;
 }) => {
-  const data = await requestDoc(CreateReportDocument, { input: input as { targetType: ReportTargetType; targetID: string; reason: string; customReason: string | null } }, getUserToken());
-  return data;
+  const data = await requestDoc(CreateReportDocument, { input }, getAdminToken());
+  return data.createReport;
 };
 
 export const getReportServiceStatus = async (): Promise<boolean> => {
