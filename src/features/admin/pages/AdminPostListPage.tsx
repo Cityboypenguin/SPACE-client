@@ -8,6 +8,7 @@ import { AdminPagination } from '../components/molecules/AdminPagination';
 import { UserAvatar } from '../../../components/atoms/UserAvatar';
 import { UserNameLink } from '../../../components/atoms/UserNameLink';
 import { AdminVideo } from '../components/molecules/AdminVideo';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { PostMediaGrid } from '../../../components/molecules/PostMediaGrid';
 import styles from '../styles/AdminShared.module.css';
 
@@ -78,14 +79,23 @@ const ReplyItem = ({
         </div>
 
         {!isDeleted && (
-          <button
-            type="button"
-            onClick={(e) => onDelete(e, reply.ID)}
-            className={styles.primaryButton}
-            style={{ backgroundColor: '#ef4444', padding: '2px 6px', fontSize: '0.7rem' }}
-          >
-            削除
-          </button>
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <AdminReportButton
+              targetType="POST"
+              targetID={reply.ID}
+              preview={reply.content}
+              className={styles.paginationButton}
+              style={{ padding: '2px 6px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+            <button
+              type="button"
+              onClick={(e) => onDelete(e, reply.ID)}
+              className={styles.primaryButton}
+              style={{ backgroundColor: '#ef4444', padding: '2px 6px', fontSize: '0.7rem' }}
+            >
+              削除
+            </button>
+          </span>
         )}
       </div>
 
@@ -347,14 +357,23 @@ export const AdminPostListPage = () => {
                       </div>
 
                       {!isDeleted && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(e, post.ID)}
-                          className={styles.primaryButton}
-                          style={{ backgroundColor: '#ef4444', padding: '2px 8px', fontSize: '0.75rem' }}
-                        >
-                          削除
-                        </button>
+                        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                          <AdminReportButton
+              targetType="POST"
+              targetID={post.ID}
+              preview={post.content}
+              className={styles.paginationButton}
+              style={{ padding: '2px 8px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+                          <button
+                            type="button"
+                            onClick={(e) => handleDelete(e, post.ID)}
+                            className={styles.primaryButton}
+                            style={{ backgroundColor: '#ef4444', padding: '2px 8px', fontSize: '0.75rem' }}
+                          >
+                            削除
+                          </button>
+                        </span>
                       )}
                     </div>
 
@@ -567,14 +586,23 @@ export const AdminPostListPage = () => {
                       </div>
 
                       {!detailData.deletedAt && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(e, detailData.ID)}
-                          className={styles.primaryButton}
-                          style={{ backgroundColor: '#ef4444', padding: '3px 8px', fontSize: '0.75rem' }}
-                        >
-                          削除
-                        </button>
+                        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                          <AdminReportButton
+              targetType="POST"
+              targetID={detailData.ID}
+              preview={detailData.content}
+              className={styles.paginationButton}
+              style={{ padding: '3px 8px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+                          <button
+                            type="button"
+                            onClick={(e) => handleDelete(e, detailData.ID)}
+                            className={styles.primaryButton}
+                            style={{ backgroundColor: '#ef4444', padding: '3px 8px', fontSize: '0.75rem' }}
+                          >
+                            削除
+                          </button>
+                        </span>
                       )}
                     </div>
 
