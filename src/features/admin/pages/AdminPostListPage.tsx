@@ -567,8 +567,9 @@ export const AdminPostListPage = () => {
                         削除済み ({new Date(detailData.deletedAt).toLocaleString('ja-JP')})
                       </div>
                     )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                      {/* 名前が長いと右のボタンが枠の外へ押し出されるので、名前の側を縮めて折り返す。 */}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0 }}>
                         <UserAvatar
                           userId={detailData.user.ID}
                           name={detailData.user.name}
@@ -577,7 +578,7 @@ export const AdminPostListPage = () => {
                           basePath="/admin/users"
                           useMyPageForCurrentUser={false}
                         />
-                        <div>
+                        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                           <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{detailData.user.name}</div>
                           <div className={styles.cellMuted} style={{ fontSize: '0.75rem' }}>
                             @{detailData.user.accountID}
@@ -586,7 +587,7 @@ export const AdminPostListPage = () => {
                       </div>
 
                       {!detailData.deletedAt && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
                           <AdminReportButton
               targetType="POST"
               targetID={detailData.ID}
