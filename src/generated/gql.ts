@@ -118,6 +118,7 @@ type Documents = {
     "\n  mutation AdminUpdateVideoLimits($input: VideoLimitsInput!) {\n    adminUpdateVideoLimits(input: $input) { ...AdminVideoSettingsFields }\n  }\n": typeof types.AdminUpdateVideoLimitsDocument,
     "\n  mutation AdminSetVideoSuspended($suspended: Boolean!) {\n    adminSetVideoSuspended(suspended: $suspended) { ...AdminVideoSettingsFields }\n  }\n": typeof types.AdminSetVideoSuspendedDocument,
     "\n  mutation AdminRemoveVideo($videoID: ID!) {\n    adminRemoveVideo(videoID: $videoID)\n  }\n": typeof types.AdminRemoveVideoDocument,
+    "\n  mutation AdminRestoreVideo($videoID: ID!) {\n    adminRestoreVideo(videoID: $videoID)\n  }\n": typeof types.AdminRestoreVideoDocument,
     "\n  mutation AdminRequestVideoPlayback($videoID: ID!) {\n    requestVideoPlayback(videoID: $videoID) {\n      url\n      expiresAt\n    }\n  }\n": typeof types.AdminRequestVideoPlaybackDocument,
     "\n  query ListAnnouncements($limit: Int, $offset: Int) {\n    announcements(limit: $limit, offset: $offset) {\n      items {\n        ID\n        title\n        body\n        createdAt\n      }\n      total\n    }\n  }\n": typeof types.ListAnnouncementsDocument,
     "\n  mutation LoginUser($input: LoginInput!) {\n    loginUser(input: $input) {\n      token\n      refreshToken\n      accountRestored\n      user {\n        ID\n        accountID\n        name\n        email\n        role\n        status\n      }\n    }\n  }\n": typeof types.LoginUserDocument,
@@ -257,7 +258,7 @@ type Documents = {
     "\n  mutation RequestVideoPlayback($videoID: ID!) {\n    requestVideoPlayback(videoID: $videoID) {\n      url\n      expiresAt\n    }\n  }\n": typeof types.RequestVideoPlaybackDocument,
     "\n  query VideoSettings {\n    videoSettings {\n      retentionDays\n      maxFileBytes\n      maxDurationSeconds\n    }\n  }\n": typeof types.VideoSettingsDocument,
     "\n  fragment MediaFields on Media {\n    ID\n    url\n    contentType\n    width\n    height\n  }\n": typeof types.MediaFieldsFragmentDoc,
-    "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n  }\n": typeof types.VideoFieldsFragmentDoc,
+    "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n    restorableUntil\n  }\n": typeof types.VideoFieldsFragmentDoc,
 };
 const documents: Documents = {
     "\n  mutation CreateAdministrator($input: CreateAdministratorInput!) {\n    createAdministrator(input: $input) {\n      ID\n      name\n      email\n    }\n  }\n": types.CreateAdministratorDocument,
@@ -364,6 +365,7 @@ const documents: Documents = {
     "\n  mutation AdminUpdateVideoLimits($input: VideoLimitsInput!) {\n    adminUpdateVideoLimits(input: $input) { ...AdminVideoSettingsFields }\n  }\n": types.AdminUpdateVideoLimitsDocument,
     "\n  mutation AdminSetVideoSuspended($suspended: Boolean!) {\n    adminSetVideoSuspended(suspended: $suspended) { ...AdminVideoSettingsFields }\n  }\n": types.AdminSetVideoSuspendedDocument,
     "\n  mutation AdminRemoveVideo($videoID: ID!) {\n    adminRemoveVideo(videoID: $videoID)\n  }\n": types.AdminRemoveVideoDocument,
+    "\n  mutation AdminRestoreVideo($videoID: ID!) {\n    adminRestoreVideo(videoID: $videoID)\n  }\n": types.AdminRestoreVideoDocument,
     "\n  mutation AdminRequestVideoPlayback($videoID: ID!) {\n    requestVideoPlayback(videoID: $videoID) {\n      url\n      expiresAt\n    }\n  }\n": types.AdminRequestVideoPlaybackDocument,
     "\n  query ListAnnouncements($limit: Int, $offset: Int) {\n    announcements(limit: $limit, offset: $offset) {\n      items {\n        ID\n        title\n        body\n        createdAt\n      }\n      total\n    }\n  }\n": types.ListAnnouncementsDocument,
     "\n  mutation LoginUser($input: LoginInput!) {\n    loginUser(input: $input) {\n      token\n      refreshToken\n      accountRestored\n      user {\n        ID\n        accountID\n        name\n        email\n        role\n        status\n      }\n    }\n  }\n": types.LoginUserDocument,
@@ -503,7 +505,7 @@ const documents: Documents = {
     "\n  mutation RequestVideoPlayback($videoID: ID!) {\n    requestVideoPlayback(videoID: $videoID) {\n      url\n      expiresAt\n    }\n  }\n": types.RequestVideoPlaybackDocument,
     "\n  query VideoSettings {\n    videoSettings {\n      retentionDays\n      maxFileBytes\n      maxDurationSeconds\n    }\n  }\n": types.VideoSettingsDocument,
     "\n  fragment MediaFields on Media {\n    ID\n    url\n    contentType\n    width\n    height\n  }\n": types.MediaFieldsFragmentDoc,
-    "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n  }\n": types.VideoFieldsFragmentDoc,
+    "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n    restorableUntil\n  }\n": types.VideoFieldsFragmentDoc,
 };
 
 /**
@@ -936,6 +938,10 @@ export function graphql(source: "\n  mutation AdminSetVideoSuspended($suspended:
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation AdminRemoveVideo($videoID: ID!) {\n    adminRemoveVideo(videoID: $videoID)\n  }\n"): (typeof documents)["\n  mutation AdminRemoveVideo($videoID: ID!) {\n    adminRemoveVideo(videoID: $videoID)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AdminRestoreVideo($videoID: ID!) {\n    adminRestoreVideo(videoID: $videoID)\n  }\n"): (typeof documents)["\n  mutation AdminRestoreVideo($videoID: ID!) {\n    adminRestoreVideo(videoID: $videoID)\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1495,7 +1501,7 @@ export function graphql(source: "\n  fragment MediaFields on Media {\n    ID\n  
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n  }\n"): (typeof documents)["\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n  }\n"];
+export function graphql(source: "\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n    restorableUntil\n  }\n"): (typeof documents)["\n  fragment VideoFields on Video {\n    ID\n    status\n    thumbnailUrl\n    durationMs\n    width\n    height\n    sizeBytes\n    hasAudio\n    expiresAt\n    retentionDays\n    restorableUntil\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

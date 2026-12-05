@@ -169,3 +169,15 @@ export const removeVideo = async (videoID: string, token: string): Promise<boole
   const data = await requestDoc(RemoveVideoDocument, { videoID }, token);
   return data.adminRemoveVideo;
 };
+
+const RestoreVideoDocument = graphql(`
+  mutation AdminRestoreVideo($videoID: ID!) {
+    adminRestoreVideo(videoID: $videoID)
+  }
+`);
+
+// restoreVideo は管理者が外した動画を元に戻す。ファイルを消すまでの猶予の間だけ戻せる。
+export const restoreVideo = async (videoID: string, token: string): Promise<boolean> => {
+  const data = await requestDoc(RestoreVideoDocument, { videoID }, token);
+  return data.adminRestoreVideo;
+};
