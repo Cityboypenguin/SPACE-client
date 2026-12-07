@@ -93,6 +93,7 @@ export const VideoDraftPanel = ({ draft }: Props) => {
           <progress className={styles.progress} value={state.progress} max={1} />
         </div>
       )}
+      <p className={styles.notice}>{LEAK_NOTICE}</p>
       <p className={styles.notice}>
         {retentionDays !== null
           ? `動画は投稿から${retentionDays}日後に削除されます（本文やコメントは残ります）。`
