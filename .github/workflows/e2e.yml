@@ -46,13 +46,14 @@ jobs:
       MESSAGE_ENCRYPTION_KEY: OaI4511ozclMgQhEkD7NBgWeQmgsyjRp2jI2o+LRN3g=
       ACTIVITY_ARCHIVE_HMAC_KEY: e2e-only-activity-archive-hmac-key
       OPAQUE_ID_SECRET: e2e-only-opaque-id-secret
-      # このテストはファイルを保存しないので、置き場は起動せず、届かない宛先のままにする。
+      # 置き場は MinIO を「Start the storage」で起動する（動画を実際にアップロードして投稿するテストがある）。
       MINIO_ENDPOINT: 127.0.0.1:9000
       MINIO_ACCESS_KEY: minioadmin
       MINIO_SECRET_KEY: minioadmin
       MINIO_BUCKET: space-storage
       MINIO_PRIVATE_BUCKET: space-storage-private
       MESSAGE_MEDIA_CONTAINER: space-message-media
+      VIDEO_CONTAINER: space-videos
       MINIO_USE_SSL: "false"
       MINIO_PUBLIC_ENDPOINT: http://localhost:9000
       SMTP_HOST: 127.0.0.1
@@ -102,6 +103,30 @@ jobs:
           node-version: 20
           cache: npm
 
+      # サーバーの compose.yaml と同じイメージ・同じ置き場を用意する。
+      # services: では起動の引数（server /data）を渡せないので、docker run で立てる。
+      - name: Start the storage
+        run: |
+          docker run -d --name minio -p 9000:9000 --user root \
+            -e MINIO_ROOT_USER="$MINIO_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$MINIO_SECRET_KEY" \
+            -e MINIO_API_CORS_ALLOW_ORIGIN='*' \
+            cgr.dev/chainguard/minio:latest-dev@sha256:3c8e026303ca4444b464f0987d7010d9654016f8b60612b480fdd567de4233c3 \
+            server /data
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:9000/minio/health/live && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:9000/minio/health/live
+          docker run --rm --network host --entrypoint /bin/sh \
+            -e U="$MINIO_ACCESS_KEY" -e P="$MINIO_SECRET_KEY" \
+            -e B="$MINIO_BUCKET" -e PB="$MINIO_PRIVATE_BUCKET" -e MB="$MESSAGE_MEDIA_CONTAINER" -e VB="$VIDEO_CONTAINER" \
+            cgr.dev/chainguard/minio-client:latest-dev@sha256:8419d1a4518c12889cf59f11043cb2318175841eb727c415e0aacbd0a749846f \
+            -c 'set -e
+              mc alias set local http://127.0.0.1:9000 "$U" "$P"
+              for b in "$B" "$PB" "$MB" "$VB"; do mc mb "local/$b" --ignore-existing; done
+              mc anonymous set download "local/$B"'
+
+      # 動画はサーバーで ffmpeg を使って作り直す。
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Start the server
         working-directory: server
         run: |
@@ -132,3 +157,11 @@ jobs:
       - name: Show the server log
         if: failure()
         run: tail -100 /tmp/server.log
+
+      - name: Upload the test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
