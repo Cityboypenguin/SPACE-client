@@ -5,6 +5,7 @@ import { adminGetBlockers, adminGetFavoriteUsers, type RelatedUser } from '../ap
 import { AdminHeader } from '../components/organisms/AdminHeader';
 import { AdminUserTimetableSection } from '../components/organisms/AdminUserTimetableSection';
 import { UserListItem } from '../../../components/molecules/UserListItem';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { ChevronLeft } from '../../../components/atoms/ChevronLeft';
 import styles from '../styles/AdminShared.module.css';
 
@@ -192,6 +193,9 @@ export const AdminUserDetailPage = () => {
               >
                 情報を編集
               </button>
+              {id && (
+                <AdminReportButton targetType="USER" targetID={id} className={styles.paginationButton} />
+              )}
             </div>
           </div>
 
@@ -215,7 +219,7 @@ export const AdminUserDetailPage = () => {
                 {/* お気に入りカード */}
                 <div className={styles.relationshipCard} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
                   <h3 className={styles.relationshipCardTitle}>
-                    お気に入り ({favorites.length})
+                    フォロー中 ({favorites.length})
                   </h3>
                   {favorites.length === 0 ? (
                     <p className={styles.mutedSmall}>登録なし</p>

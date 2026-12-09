@@ -8,6 +8,7 @@ import {
   getReportServiceStatus,
   updateReportServiceStatus,
   type Report,
+  type ReportContains,
 } from '../api/report';
 import { reasonJa, statusJa, targetTypeJa } from '../lib/reportLabels';
 import styles from '../styles/AdminShared.module.css';
@@ -32,6 +33,9 @@ export const ReportsPage: React.FC = () => {
   const [pageSize, setPageSize] = usePersistedPageSize('reports');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<TargetTypeFilter>('ALL');
+  // 種類の絞り込みと重ねて使う。画像と動画はどちらか一方。
+  const [contains, setContains] = useState<ReportContains | null>(null);
+  const [adminOnly, setAdminOnly] = useState(false);
   const [error, setError] = useState('');
   const [isServiceEnabled, setIsServiceEnabled] = useState<boolean>(true);
   const [isStatusLoading, setIsStatusLoading] = useState<boolean>(false);
@@ -41,7 +45,10 @@ export const ReportsPage: React.FC = () => {
 
   const loadPage = useCallback((p: number, size = pageSize) => {
     setError('');
-    getReports(filterStatus, activeTab === 'ALL' ? undefined : activeTab, size, p * size)
+    getReports(filterStatus, activeTab === 'ALL' ? undefined : activeTab, size, p * size, {
+      contains: contains ?? undefined,
+      adminOnly,
+    })
       .then((data) => {
         setReports(data.items ?? []);
         setTotal(data.total ?? 0);
@@ -51,7 +58,7 @@ export const ReportsPage: React.FC = () => {
         console.error(err);
         setError('通報一覧の取得に失敗しました');
       });
-  }, [activeTab, filterStatus, pageSize]);
+  }, [activeTab, filterStatus, pageSize, contains, adminOnly]);
 
   const loadReports = () => loadPage(0);
 
@@ -198,6 +205,30 @@ export const ReportsPage: React.FC = () => {
           })}
         </div>
 
+        {/* 内容・通報者での絞り込み（上の種類と重ねて使える） */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+          <span className={styles.label}>絞り込み：</span>
+          {([['IMAGE', '画像を含む'], ['VIDEO', '動画を含む']] as [ReportContains, string][]).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={contains === value}
+              onClick={() => setContains(contains === value ? null : value)}
+              className={contains === value ? styles.primaryButton : styles.paginationButton}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={adminOnly}
+            onClick={() => setAdminOnly(!adminOnly)}
+            className={adminOnly ? styles.primaryButton : styles.paginationButton}
+          >
+            管理者からの通報
+          </button>
+        </div>
+
         {error && <p className={styles.centerError}>{error}</p>}
 
         {/* テーブルパネル */}
@@ -222,6 +253,9 @@ export const ReportsPage: React.FC = () => {
                   <tr key={report.ID} className={styles.tableRow}>
                     <td className={styles.tableCellLarge}>
                       {targetTypeJa[report.targetType?.toUpperCase()] || report.targetType}
+                      {report.reporterKind === 'ADMINISTRATOR' && (
+                        <div className={styles.cellMuted} style={{ marginTop: '4px', fontSize: '0.8rem' }}>管理者の通報</div>
+                      )}
                     </td>
 
                     <td className={styles.tableCellLarge}>

@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '../../../../components/atoms/UserAvatar';
 import { UserMeta } from '../../../../components/molecules/UserMeta';
 import { PostMediaGrid } from '../../../../components/molecules/PostMediaGrid';
+import { AdminReportButton } from '../molecules/AdminReportButton';
+import { AdminVideo } from '../molecules/AdminVideo';
 import { LikeButton } from '../../../../components/molecules/LikeButton';
 import { formatTime } from '../../../../lib/formatTime';
 import { type Post } from '../../api/posts';
@@ -44,8 +46,16 @@ export const AdminPostCard = ({ post }: Props) => {
             <PostMediaGrid media={post.media} />
           </div>
         )}
+        {post.video && (
+          <div className={styles.mediaWrapper}>
+            <AdminVideo video={post.video} />
+          </div>
+        )}
         <div className={styles.actions}>
           <span className={styles.replyCount}>💬 {post.replyCount}</span>
+          {!isDeleted && (
+            <AdminReportButton targetType="POST" targetID={post.ID} preview={post.content} className={styles.reportButton} />
+          )}
           <div className={styles.likeWrapper}>
             <LikeButton post={post} currentUserId={null} onLike={async () => { }} />
           </div>

@@ -1,3 +1,4 @@
+import { COMMUNITY_INVITATION_ACCEPTED_TYPE, COMMUNITY_INVITATION_TYPE, refreshInvitationCaches } from '../lib/communityInvitationLinks';
 import {
   useCallback,
   useEffect,
@@ -11,6 +12,7 @@ import { useToast } from '../../../context/useToast';
 import { getMyTermsConsentStatus, type TermsOfService } from '../api/terms';
 import { emitRoomChanged, type RoomChangedEvent } from '../hooks/useUnreadSubscription';
 import { applyCourseChatStatus, refreshCourseChatStatus } from '../hooks/useCourseChatEnabled';
+import { applyTimetableStatus, refreshTimetableStatus } from '../hooks/useTimetableEnabled';
 import { courseQuestionBoxLink, isAddendumNotification, isMessageJumpNotification, replyNotificationLink } from '../lib/notificationLinks';
 import { getUnreadNotificationCount, issueNotificationStreamTicket } from '../api/notification';
 
@@ -187,6 +189,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         refreshUnreadCount();
         refreshConsent();
         refreshCourseChatStatus();
+        refreshTimetableStatus();
       });
 
       // 通知の状態が変わった、という事実だけが届く（数字は載らない）。
@@ -198,10 +201,26 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
 
       source.addEventListener('terms_updated', refreshConsent);
 
+      // 招待が届いた・取り消された・自分の招待に返事があった。中身は載らないので、
+      // 開いている招待の一覧に取り直させる。
+      source.addEventListener('community_invitations_changed', (e: MessageEvent) => {
+        rememberEventId(e);
+        void refreshInvitationCaches();
+      });
+
       source.addEventListener('course_chat_status', (e: MessageEvent) => {
         try {
           const { enabled } = JSON.parse(e.data as string) as { enabled?: unknown };
           if (typeof enabled === 'boolean') applyCourseChatStatus(enabled);
+        } catch {
+          // ignore malformed event
+        }
+      });
+
+      source.addEventListener('timetable_status', (e: MessageEvent) => {
+        try {
+          const { enabled } = JSON.parse(e.data as string) as { enabled?: unknown };
+          if (typeof enabled === 'boolean') applyTimetableStatus(enabled);
         } catch {
           // ignore malformed event
         }
@@ -231,6 +250,9 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
           }
           setUnreadCount((c) => c + 1);
           setLastSseAt(Date.now());
+          if (payload.type === COMMUNITY_INVITATION_TYPE || payload.type === COMMUNITY_INVITATION_ACCEPTED_TYPE) {
+            void refreshInvitationCaches();
+          }
           let link = `/notifications/${payload.id}`;
           if (payload.type === 'announcement' && payload.targetID) {
             link = `/announcements/${payload.targetID}`;

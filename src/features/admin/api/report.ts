@@ -1,13 +1,14 @@
 import { requestDoc } from '../../../lib/graphql';
 import { graphql } from '../../../generated';
-import type { ReportStatus, ReportTargetType } from '../../../generated/graphql';
-import { getUserToken } from '../../user/api/auth';
+import type { ReportContains, ReporterKind, ReportStatus, ReportTargetType } from '../../../generated/graphql';
 import { ADMIN_TOKEN_KEY } from './auth';
 
 const getAdminToken = () => localStorage.getItem(ADMIN_TOKEN_KEY) ?? undefined;
 
 export type Report = {
   ID: string;
+  // USER（利用者の通報）か ADMINISTRATOR（管理者の通報）。
+  reporterKind: 'USER' | 'ADMINISTRATOR';
   targetType: string;
   targetID: string;
   reason: string;
@@ -29,6 +30,8 @@ export type ReportedContent = {
   authorAccountID: string | null;
   content: string;
   media: { ID: string; url: string; contentType: string }[];
+  // 詳細（getReport）でだけ取る。一覧では undefined。
+  video?: ReportedVideo | null;
   stampID: string | null;
   addenda: string[];
   parentBody: string | null;
@@ -37,8 +40,24 @@ export type ReportedContent = {
   updatedAt: string;
 };
 
+// 通報の写しの動画。available はファイルが残っているか（通報への対応が終わると消える）。
+export type ReportedVideo = {
+  ID: string;
+  durationMs: number;
+  width: number;
+  height: number;
+  hasAudio: boolean;
+  sizeBytes: number;
+  createdAt: string;
+  available: boolean;
+  thumbnailURL: string | null;
+};
+
 export type ReportDetail = Report & {
-  reporter: { ID: string; name: string; accountID: string };
+  // 利用者の通報のときだけ入る。
+  reporter: { ID: string; name: string; accountID: string } | null;
+  // 管理者の通報のときだけ入る。管理者が削除済みなら null。
+  reporterAdministrator: { ID: string; name: string } | null;
 };
 
 export type ReportPage = { items: Report[]; total: number };
@@ -48,6 +67,7 @@ const SearchReportsDocument = graphql(`
     searchReports(filter: $filter, limit: $limit, offset: $offset) {
       items {
         ID
+        reporterKind
         targetType
         targetID
         reason
@@ -85,6 +105,7 @@ const GetReportDocument = graphql(`
   query GetReport($id: ID!) {
     getReport(id: $id) {
       ID
+      reporterKind
       targetType
       targetID
       reason
@@ -94,6 +115,10 @@ const GetReportDocument = graphql(`
         ID
         name
         accountID
+      }
+      reporterAdministrator {
+        ID
+        name
       }
       reportedContent {
         roomType
@@ -109,6 +134,17 @@ const GetReportDocument = graphql(`
           contentType
         }
         stampID
+        video {
+          ID
+          durationMs
+          width
+          height
+          hasAudio
+          sizeBytes
+          createdAt
+          available
+          thumbnailURL
+        }
         addenda
         parentBody
         pollOptions
@@ -120,6 +156,22 @@ const GetReportDocument = graphql(`
     }
   }
 `);
+
+const AdminReportedVideoPlaybackDocument = graphql(`
+  mutation AdminRequestReportedVideoPlayback($reportID: ID!) {
+    adminRequestReportedVideoPlayback(reportID: $reportID) {
+      url
+      expiresAt
+    }
+  }
+`);
+
+// requestReportedVideoPlayback は通報の写しの動画の再生用URL。投稿者が退会していても、
+// 通報への対応が終わるまでは取れる。
+export const requestReportedVideoPlayback = async (reportID: string) => {
+  const data = await requestDoc(AdminReportedVideoPlaybackDocument, { reportID }, getAdminToken());
+  return data.adminRequestReportedVideoPlayback;
+};
 
 const UpdateReportStatusDocument = graphql(`
   mutation UpdateReportStatus($id: ID!, $status: ReportStatus!) {
@@ -197,8 +249,25 @@ export const removeReportNotificationRecipient = async (id: string): Promise<voi
   await requestDoc(RemoveReportNotificationRecipientDocument, { id }, getAdminToken());
 };
 
-export const getReports = async (filterStatus?: string, targetType?: string, limit = 20, offset = 0): Promise<ReportPage> => {
-  const filter: { status?: ReportStatus; targetType?: ReportTargetType } = {};
+// 通報の追加の絞り込み。contains は通報された内容に画像・動画が含まれるもの、
+// adminOnly は管理者からの通報だけ。
+export type { ReportContains };
+
+export type ReportListOptions = {
+  contains?: ReportContains;
+  adminOnly?: boolean;
+};
+
+export const getReports = async (
+  filterStatus?: string,
+  targetType?: string,
+  limit = 20,
+  offset = 0,
+  options: ReportListOptions = {},
+): Promise<ReportPage> => {
+  const filter: { status?: ReportStatus; targetType?: ReportTargetType; contains?: ReportContains; reporterKind?: ReporterKind } = {};
+  if (options.contains) filter.contains = options.contains;
+  if (options.adminOnly) filter.reporterKind = 'ADMINISTRATOR';
   if (filterStatus && filterStatus !== 'ALL') {
     filter.status = filterStatus as ReportStatus;
   }
@@ -235,14 +304,18 @@ export const adminUpdateReportStatus = async (id: string, status: string) => {
   return data;
 };
 
-export const createReport = async (input: {
-  targetType: 'POST' | 'USER' | 'COMMENT' | 'PROMOTION' | 'COMMUNITY';
+export type AdminReportTargetType = ReportTargetType;
+
+// adminCreateReport は管理者として通報する。通報は利用者の通報と同じ一覧に入り、
+// 通報者は「管理者」と表示される。通報の受付を止めている間も送れる。
+export const adminCreateReport = async (input: {
+  targetType: ReportTargetType;
   targetID: string;
   reason: string;
   customReason: string | null;
 }) => {
-  const data = await requestDoc(CreateReportDocument, { input: input as { targetType: ReportTargetType; targetID: string; reason: string; customReason: string | null } }, getUserToken());
-  return data;
+  const data = await requestDoc(CreateReportDocument, { input }, getAdminToken());
+  return data.createReport;
 };
 
 export const getReportServiceStatus = async (): Promise<boolean> => {

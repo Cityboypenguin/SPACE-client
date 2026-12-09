@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminReportButton } from './AdminReportButton';
 import { Link } from 'react-router-dom';
 import {
   adminDeleteAnswer,
@@ -51,6 +52,7 @@ const AnswerItem = ({
       {answer.updatedAt !== answer.createdAt && `（編集: ${formatDateTime(answer.updatedAt)}）`}
       {' · '}いいね {answer.likeCount}
     </div>
+    <AdminReportButton targetType="ANSWER" targetID={answer.ID} preview={answer.body} className={styles.paginationButton} />
     <button type="button" className={styles.dangerButton} disabled={disabled} onClick={onDelete}>
       {deleting ? '削除中...' : '回答を削除'}
     </button>

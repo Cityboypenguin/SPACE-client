@@ -22,9 +22,11 @@ interface ReportModalProps {
   targetType: keyof typeof targetLabels;
   targetID: string;
   postContent?: string;
+  // submit は通報を送る処理。省くと利用者として送る（管理画面は管理者として送る処理を渡す）。
+  submit?: (input: { targetID: string; targetType: keyof typeof targetLabels; reason: string; customReason: string | null }) => Promise<unknown>;
 }
 
-export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, targetType, targetID, postContent }) => {
+export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, targetType, targetID, postContent, submit = createReport }) => {
   const [reason, setReason] = useState('SPAM');
   const [customReason, setCustomReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +40,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, targe
     e.preventDefault();
     setSubmitting(true);
     try {
-      await createReport({
+      await submit({
         targetID,
         targetType,
         reason,

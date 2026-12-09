@@ -8,6 +8,7 @@ import { ReportModal } from '../components/organisms/ReportModal';
 import { ReplyModal } from '../components/organisms/ReplyModal';
 import { PublicTimetableOverlay } from '../components/organisms/PublicTimetableOverlay';
 import { ProfileTimetableButton } from '../components/molecules/ProfileTimetableButton';
+import { useTimetableEnabled } from '../hooks/useTimetableEnabled';
 import { ProfilePillButton } from '../components/molecules/ProfilePillButton';
 import { DropdownMenu, DropdownMenuItem } from '../../../components/molecules/DropdownMenu';
 import { useProfile } from '../hooks/useProfile';
@@ -18,6 +19,7 @@ import { createBlocker, deleteBlocker, getBlockersByUserID } from '../api/block'
 import { getOrCreateDMRoom } from '../api/message';
 import { getPostsByUserID, createPost, createFavorite, deleteFavorite, type Post } from '../api/post';
 import { uploadMediaFiles } from '../api/media';
+import type { VideoInput } from '../../../lib/video/fields';
 import { toUserMessage } from '../../../lib/errorMessages';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { getUserPostListCache, saveUserPostListCache } from '../cache/postListCache';
@@ -33,6 +35,7 @@ import { AppSwal } from '../../../lib/swal';
 import { withLikeToggled } from '../../../lib/postUtils';
 
 export const UserPublicProfilePage = () => {
+  const { enabled: timetableEnabled, isLoading: timetableStatusLoading } = useTimetableEnabled();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile, loading, error } = useProfile(id);
@@ -223,7 +226,7 @@ export const UserPublicProfilePage = () => {
         }
       }
     } catch (err) {
-      addToast(toUserMessage(err, 'お気に入りの操作に失敗しました。'), 'error');
+      addToast(toUserMessage(err, 'フォローの操作に失敗しました。'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -311,10 +314,10 @@ export const UserPublicProfilePage = () => {
     setReportingPostContent(postContent);
   };
 
-  const handleReplySubmit = async (content: string, files: File[]) => {
+  const handleReplySubmit = async (content: string, files: File[], video?: VideoInput) => {
     if (!replyingTo) return;
     const mediaInputs = await uploadMediaFiles(files);
-    await createPost(content.trim(), replyingTo.ID, mediaInputs);
+    await createPost(content.trim(), replyingTo.ID, mediaInputs, video);
     setPosts((prev) => prev.map((p) => p.ID === replyingTo.ID ? { ...p, replyCount: p.replyCount + 1 } : p));
   };
 
@@ -324,7 +327,7 @@ export const UserPublicProfilePage = () => {
       {!isBlocked && (
         <ProfilePillButton
           icon={favoriteIconOn}
-          label={isFavorited ? 'お気に入り解除' : 'お気に入り登録'}
+          label={isFavorited ? 'フォロー解除' : 'フォロー'}
           onClick={handleFavoriteToggle}
           disabled={actionLoading}
           className={`${styles.profileFavoriteButton}${isFavorited ? ` ${styles.profileActionButtonFavorited}` : ''}`}
@@ -332,7 +335,13 @@ export const UserPublicProfilePage = () => {
         />
       )}
       <div className={styles.profileActionPair}>
-        {!isBlocked && <ProfileTimetableButton onClick={() => setIsTimetableOpen(true)} />}
+        {!isBlocked && (
+          <ProfileTimetableButton
+            onClick={() => setIsTimetableOpen(true)}
+            disabled={timetableStatusLoading || !timetableEnabled}
+            title={!timetableEnabled ? '時間割はメンテナンス中です' : timetableStatusLoading ? '時間割の状態を確認中です' : undefined}
+          />
+        )}
         <ProfilePillButton
           icon={dmIcon}
           onClick={handleDM}
@@ -430,7 +439,7 @@ export const UserPublicProfilePage = () => {
         />
       )}
 
-      {profile && isTimetableOpen && (
+      {profile && isTimetableOpen && timetableEnabled && !timetableStatusLoading && (
         <PublicTimetableOverlay
           userId={profile.user.ID}
           userName={profile.user.name}

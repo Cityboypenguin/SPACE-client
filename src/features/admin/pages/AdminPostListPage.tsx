@@ -7,6 +7,8 @@ import { AdminPageSizeSelect } from '../components/molecules/AdminPageSizeSelect
 import { AdminPagination } from '../components/molecules/AdminPagination';
 import { UserAvatar } from '../../../components/atoms/UserAvatar';
 import { UserNameLink } from '../../../components/atoms/UserNameLink';
+import { AdminVideo } from '../components/molecules/AdminVideo';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { PostMediaGrid } from '../../../components/molecules/PostMediaGrid';
 import styles from '../styles/AdminShared.module.css';
 
@@ -77,14 +79,23 @@ const ReplyItem = ({
         </div>
 
         {!isDeleted && (
-          <button
-            type="button"
-            onClick={(e) => onDelete(e, reply.ID)}
-            className={styles.primaryButton}
-            style={{ backgroundColor: '#ef4444', padding: '2px 6px', fontSize: '0.7rem' }}
-          >
-            削除
-          </button>
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <AdminReportButton
+              targetType="POST"
+              targetID={reply.ID}
+              preview={reply.content}
+              className={styles.paginationButton}
+              style={{ padding: '2px 6px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+            <button
+              type="button"
+              onClick={(e) => onDelete(e, reply.ID)}
+              className={styles.primaryButton}
+              style={{ backgroundColor: '#ef4444', padding: '2px 6px', fontSize: '0.7rem' }}
+            >
+              削除
+            </button>
+          </span>
         )}
       </div>
 
@@ -104,6 +115,12 @@ const ReplyItem = ({
       {reply.media && reply.media.length > 0 && (
         <div style={{ marginTop: '6px' }}>
           <PostMediaGrid media={reply.media} />
+        </div>
+      )}
+
+      {reply.video && (
+        <div style={{ marginTop: '6px' }}>
+          <AdminVideo key={reply.video.ID} video={reply.video} />
         </div>
       )}
 
@@ -340,14 +357,23 @@ export const AdminPostListPage = () => {
                       </div>
 
                       {!isDeleted && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(e, post.ID)}
-                          className={styles.primaryButton}
-                          style={{ backgroundColor: '#ef4444', padding: '2px 8px', fontSize: '0.75rem' }}
-                        >
-                          削除
-                        </button>
+                        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                          <AdminReportButton
+              targetType="POST"
+              targetID={post.ID}
+              preview={post.content}
+              className={styles.paginationButton}
+              style={{ padding: '2px 8px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+                          <button
+                            type="button"
+                            onClick={(e) => handleDelete(e, post.ID)}
+                            className={styles.primaryButton}
+                            style={{ backgroundColor: '#ef4444', padding: '2px 8px', fontSize: '0.75rem' }}
+                          >
+                            削除
+                          </button>
+                        </span>
                       )}
                     </div>
 
@@ -372,7 +398,7 @@ export const AdminPostListPage = () => {
                     )}
 
                     {/* メディア存在バッジ */}
-                    {post.media && post.media.length > 0 && (
+                    {((post.media?.length ?? 0) > 0 || post.video) && (
                       <div style={{ paddingLeft: '40px', marginBottom: '6px' }}>
                         <span
                           style={{
@@ -387,7 +413,7 @@ export const AdminPostListPage = () => {
                             gap: '4px',
                           }}
                         >
-                          <img src={pictureIcon} alt="メディア" width={14} height={14} /> 添付メディア {post.media.length}件
+                          <img src={pictureIcon} alt="メディア" width={14} height={14} /> {post.video ? '添付動画 1件' : `添付メディア ${post.media.length}件`}
                         </span>
                       </div>
                     )}
@@ -505,6 +531,11 @@ export const AdminPostListPage = () => {
                         >
                           {detailData.rootPost.content}
                         </div>
+                        {detailData.rootPost.video && (
+                          <div style={{ marginTop: '6px' }}>
+                            <AdminVideo key={detailData.rootPost.video.ID} video={detailData.rootPost.video} />
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -536,8 +567,9 @@ export const AdminPostListPage = () => {
                         削除済み ({new Date(detailData.deletedAt).toLocaleString('ja-JP')})
                       </div>
                     )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                      {/* 名前が長いと右のボタンが枠の外へ押し出されるので、名前の側を縮めて折り返す。 */}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0 }}>
                         <UserAvatar
                           userId={detailData.user.ID}
                           name={detailData.user.name}
@@ -546,7 +578,7 @@ export const AdminPostListPage = () => {
                           basePath="/admin/users"
                           useMyPageForCurrentUser={false}
                         />
-                        <div>
+                        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                           <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{detailData.user.name}</div>
                           <div className={styles.cellMuted} style={{ fontSize: '0.75rem' }}>
                             @{detailData.user.accountID}
@@ -555,14 +587,23 @@ export const AdminPostListPage = () => {
                       </div>
 
                       {!detailData.deletedAt && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(e, detailData.ID)}
-                          className={styles.primaryButton}
-                          style={{ backgroundColor: '#ef4444', padding: '3px 8px', fontSize: '0.75rem' }}
-                        >
-                          削除
-                        </button>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+                          <AdminReportButton
+              targetType="POST"
+              targetID={detailData.ID}
+              preview={detailData.content}
+              className={styles.paginationButton}
+              style={{ padding: '3px 8px', fontSize: '0.7rem', marginRight: '6px' }}
+            />
+                          <button
+                            type="button"
+                            onClick={(e) => handleDelete(e, detailData.ID)}
+                            className={styles.primaryButton}
+                            style={{ backgroundColor: '#ef4444', padding: '3px 8px', fontSize: '0.75rem' }}
+                          >
+                            削除
+                          </button>
+                        </span>
                       )}
                     </div>
 
@@ -573,6 +614,12 @@ export const AdminPostListPage = () => {
                     {detailData.media && detailData.media.length > 0 && (
                       <div style={{ marginBottom: '10px' }}>
                         <PostMediaGrid media={detailData.media} />
+                      </div>
+                    )}
+
+                    {detailData.video && (
+                      <div style={{ marginBottom: '10px' }}>
+                        <AdminVideo key={detailData.video.ID} video={detailData.video} />
                       </div>
                     )}
 

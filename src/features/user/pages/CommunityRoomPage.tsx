@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import useSWR from 'swr';
+import useSWR, { mutate as globalMutate } from 'swr';
 import { UserSidebar } from '../components/organisms/UserSidebar';
 import { CommunityDetailPanel } from '../components/organisms/CommunityDetailPanel';
+import { CommunityWelcomeSuggestions } from '../components/molecules/CommunityWelcomeSuggestions';
+import {
+  getCommunityGreeting, getCommunityJoinGreeting, sendCommunityGreeting, sendCommunityJoinGreeting, skipCommunityJoinGreeting,
+} from '../api/communityInvitations';
 import { ChatMessageBubble } from '../components/molecules/ChatMessageBubble';
 import { useThreadActions } from '../hooks/useThreadActions';
 import { ThreadWorkspace, ThreadListButton } from '../components/organisms/ThreadWorkspace';
@@ -52,6 +56,7 @@ export const CommunityRoomPage = () => {
   const {
     content, setContent,
     selectedFiles, setSelectedFiles,
+    videoDraft,
     sending,
     sendError,
     editingId, setEditingId,
@@ -60,10 +65,97 @@ export const CommunityRoomPage = () => {
     addPendingMention,
     handleSend, handleSendStamp, handleToggleReaction, handleDelete, handleSaveEdit,
   } = useChatActions(roomId, addMessage, setMessageReactions);
+  const { data: greetingOptions, mutate: refreshGreeting } = useSWR(
+    roomId && room && currentUserID ? ['community-greeting', currentUserID, roomId] : null,
+    () => getCommunityGreeting(roomId!),
+  );
+  const [dismissedGreetingKey, setDismissedGreetingKey] = useState<string | null>(null);
+  const greetingDismissalKey = roomId && currentUserID && greetingOptions
+    ? `community-greeting-dismissed:${currentUserID}:${roomId}:${greetingOptions.welcomeMessageID}`
+    : null;
+  const greeting = greetingDismissalKey
+    && greetingDismissalKey !== dismissedGreetingKey
+    && localStorage.getItem(greetingDismissalKey) !== 'true'
+    ? greetingOptions
+    : null;
+  const skipGreeting = async () => {
+    if (!greetingDismissalKey) return;
+    localStorage.setItem(greetingDismissalKey, 'true');
+    setDismissedGreetingKey(greetingDismissalKey);
+  };
+  const latestJoinNotice = messages.reduce<string | undefined>(
+    (latest, message) => message.isCommunityWelcome ? message.ID : latest,
+    undefined,
+  );
+  useEffect(() => {
+    if (roomId && latestJoinNotice) void refreshGreeting();
+  }, [roomId, latestJoinNotice, refreshGreeting]);
+  const sendGreeting = async (welcomeMessageID: string, stampID: string) => {
+    if (!roomId) return;
+    try {
+      const message = await sendCommunityGreeting(roomId, welcomeMessageID, stampID);
+      addMessage({ ...message, media: [], mentions: [], reactions: [] });
+      void refreshGreeting((current) => current?.welcomeMessageID === welcomeMessageID ? null : current);
+    } catch (err) {
+      void refreshGreeting();
+      throw new Error(toUserMessage(err, '歓迎スタンプを送れませんでした。'), { cause: err });
+    }
+  };
+  // 参加した本人の「よろしくスタンプ」。送る・あとでを選ぶまで出す。
+  const { data: joinGreeting, mutate: refreshJoinGreeting } = useSWR(
+    roomId && room && currentUserID ? ['community-join-greeting', currentUserID, roomId] : null,
+    () => getCommunityJoinGreeting(roomId!),
+  );
+  const sendJoinGreeting = async (stampID: string) => {
+    if (!roomId) return;
+    try {
+      const message = await sendCommunityJoinGreeting(roomId, stampID);
+      addMessage({ ...message, media: [], mentions: [], reactions: [] });
+      void refreshJoinGreeting([], { revalidate: false });
+    } catch (err) {
+      void refreshJoinGreeting();
+      throw new Error(toUserMessage(err, 'あいさつのスタンプを送れませんでした。'), { cause: err });
+    }
+  };
+  const skipJoinGreeting = async () => {
+    if (!roomId) return;
+    await skipCommunityJoinGreeting(roomId);
+    void refreshJoinGreeting([], { revalidate: false });
+  };
   const reactionEmojis = useMessageReactionEmojis(!!room);
   const stampOptions = useMessageStampOptions(!!room);
 
   const messageListRef = useRef<HTMLDivElement>(null);
+  const messageListWrapperRef = useRef<HTMLDivElement>(null);
+  const welcomeOverlayRef = useRef<HTMLDivElement>(null);
+  const showJoinGreeting = !!joinGreeting?.length;
+  const hasWelcomePanel = showJoinGreeting || !!greeting;
+
+  useLayoutEffect(() => {
+    const wrapper = messageListWrapperRef.current;
+    const list = messageListRef.current;
+    const overlay = welcomeOverlayRef.current;
+    if (!wrapper || !list) return;
+
+    const updateClearance = () => {
+      const height = overlay
+        ? Math.ceil(wrapper.getBoundingClientRect().bottom - overlay.getBoundingClientRect().top)
+        : 0;
+      const property = '--chat-welcome-panel-space';
+      if (wrapper.style.getPropertyValue(property) === `${height}px`) return;
+
+      // 末尾を表示していた場合だけ、新しい余白のぶん末尾まで追従する。
+      const wasAtBottom = list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
+      wrapper.style.setProperty(property, `${height}px`);
+      if (wasAtBottom) list.scrollTop = list.scrollHeight;
+    };
+
+    updateClearance();
+    if (!overlay) return;
+    const observer = new ResizeObserver(updateClearance);
+    observer.observe(overlay);
+    return () => observer.disconnect();
+  }, [hasWelcomePanel]);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomSentinelRef = useRef<HTMLDivElement>(null);
 
@@ -148,6 +240,11 @@ export const CommunityRoomPage = () => {
 
   const openDetail = () => setShowDetail(true);
   const closeDetail = () => setShowDetail(false);
+  // メンバーでなくなる（退出・追放）ときは、開いていた詳細モーダルの記録を消す。
+  // 残すと、入り直したときにモーダルが開いた状態から始まってしまう。
+  const forgetDetail = () => {
+    if (detailStorageKey) sessionStorage.removeItem(detailStorageKey);
+  };
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [reportingMessage, setReportingMessage] = useState<Message | null>(null);
 
@@ -167,6 +264,20 @@ export const CommunityRoomPage = () => {
   }, [communities, roomId, locationState, stateCommunity]);
 
   const communityID = community?.ID ?? null;
+
+  // 誰かが参加すると参加案内のメッセージが流れてくるので、それを合図にメンバー一覧と
+  // 人数のキャッシュを捨てる（開いている詳細パネルはその場で取り直す）。
+  // 開いた直後に読み込んだ既存の案内では捨てない。
+  const seenJoinNoticeRef = useRef<{ roomId?: string; id?: string }>({});
+  useEffect(() => {
+    if (!roomId) return;
+    const seen = seenJoinNoticeRef.current;
+    seenJoinNoticeRef.current = { roomId, id: latestJoinNotice };
+    if (seen.roomId !== roomId || !latestJoinNotice || seen.id === latestJoinNotice || !communityID) return;
+    void invalidateCommunityMembers(communityID);
+    // 一覧画面の人数も古くなるので、共有キャッシュごと取り直す。
+    void globalMutate('my-communities');
+  }, [communityID, roomId, latestJoinNotice]);
 
   const { data: role } = useSWR(
     communityID ? ['community-role', communityID] : null,
@@ -197,6 +308,7 @@ export const CommunityRoomPage = () => {
       // 退出でメンバーが減るので、メンバー一覧のキャッシュを捨てる。
       if (communityID) await invalidateCommunityMembers(communityID);
       void mutateCommunities();
+      forgetDetail();
       navigate('/community', { replace: true });
     } catch (err) {
       setLeaveError(toUserMessage(err, '退出に失敗しました。'));
@@ -205,9 +317,10 @@ export const CommunityRoomPage = () => {
 
   useEffect(() => {
     if (error && error.includes('not a member of this room')) {
+      if (detailStorageKey) sessionStorage.removeItem(detailStorageKey);
       navigate('/community', { replace: true });
     }
-  }, [error, navigate]);
+  }, [error, navigate, detailStorageKey]);
 
   const initialLastReadAtMs = initialLastReadAt ? new Date(initialLastReadAt).getTime() : null;
   const firstUnreadIndex = findFirstUnreadIndex(messages, initialLastReadAtMs, (m) => m.user.ID === currentUserID);
@@ -241,7 +354,7 @@ export const CommunityRoomPage = () => {
         <ThreadListButton parentRoomID={roomId ?? ''} />
       </div>
 
-      <div className={styles.messageListWrapper}>
+      <div className={styles.messageListWrapper} ref={messageListWrapperRef}>
         <div className={styles.messageList} ref={messageListRef}>
           <div ref={topSentinelRef} className={styles.scrollSentinel} />
           {loadingOlder && (
@@ -265,25 +378,32 @@ export const CommunityRoomPage = () => {
                   prevCreatedAt={prevMsg?.createdAt}
                 />
                 {isFirstUnread && <ChatUnreadSeparator ref={firstUnreadRef} />}
-                <ChatMessageBubble
-                  msg={msg}
-                  isMine={isMine}
-                  canDelete={isMine || isOwner}
-                  isEditing={editingId === msg.ID}
-                  editContent={editContent}
-                  onStartEdit={() => { setEditingId(msg.ID); setEditContent(msg.content); }}
-                  onSaveEdit={() => handleSaveEdit(msg.ID, msg.mentions)}
-                  onCancelEdit={() => setEditingId(null)}
-                  onEditContentChange={setEditContent}
-                  onDelete={() => handleDelete(msg.ID)}
-                  onReply={() => setReplyTarget(msg)}
-                  onReport={() => setReportingMessage(msg)}
-                  onJumpToMessage={jumpToMessage}
-                  reactionEmojis={reactionEmojis}
-                  onToggleReaction={(emoji, reacted) => handleToggleReaction(msg.ID, emoji, reacted)}
-                  isGroupStart={isGroupStart}
-                  isGroupEnd={isGroupEnd}
-                />
+                {msg.isCommunityWelcome && (
+                  <div className={pageStyles.joinNotice} data-message-id={msg.stampID ? undefined : msg.ID}>
+                    <span>{msg.user.name}さんが参加しました</span>
+                  </div>
+                )}
+                {(!msg.isCommunityWelcome || msg.stampID) && (
+                  <ChatMessageBubble
+                    msg={msg.isCommunityWelcome ? { ...msg, content: '' } : msg}
+                    isMine={isMine}
+                    canDelete={!msg.isCommunityWelcome && (isMine || isOwner)}
+                    isEditing={editingId === msg.ID}
+                    editContent={editContent}
+                    onStartEdit={() => { setEditingId(msg.ID); setEditContent(msg.content); }}
+                    onSaveEdit={() => handleSaveEdit(msg.ID, msg.mentions)}
+                    onCancelEdit={() => setEditingId(null)}
+                    onEditContentChange={setEditContent}
+                    onDelete={() => handleDelete(msg.ID)}
+                    onReply={msg.isCommunityWelcome ? undefined : () => setReplyTarget(msg)}
+                    onReport={msg.isCommunityWelcome ? undefined : () => setReportingMessage(msg)}
+                    onJumpToMessage={jumpToMessage}
+                    reactionEmojis={reactionEmojis}
+                    onToggleReaction={(emoji, reacted) => handleToggleReaction(msg.ID, emoji, reacted)}
+                    isGroupStart={isGroupStart}
+                    isGroupEnd={isGroupEnd}
+                  />
+                )}
               </Fragment>
             );
           })}
@@ -291,10 +411,36 @@ export const CommunityRoomPage = () => {
           {loadingNewer && (
             <p className={pageStyles.loadingText}>読み込み中...</p>
           )}
+          <div className={pageStyles.welcomeClearance} aria-hidden="true" />
           <div ref={bottomRef} />
         </div>
 
         <NewMessagesBadge count={newMessageCount} isAtBottom={isAtBottom} onClick={scrollToLatest} />
+        {showJoinGreeting ? (
+          <div className={pageStyles.welcomeOverlay} ref={welcomeOverlayRef}>
+            <CommunityWelcomeSuggestions
+              key="join"
+              icon="👋"
+              heading={`${community?.name || room?.name || 'コミュニティ'}へようこそ！`}
+              hint="スタンプであいさつしましょう"
+              stamps={joinGreeting}
+              onSend={sendJoinGreeting}
+              onSkip={skipJoinGreeting}
+            />
+          </div>
+        ) : greeting && (
+          <div className={pageStyles.welcomeOverlay} ref={welcomeOverlayRef}>
+            <CommunityWelcomeSuggestions
+              key={greeting.welcomeMessageID}
+              icon="🎉"
+              heading={`${greeting.joinedUserName}さんが参加しました！`}
+              hint="スタンプで歓迎しましょう"
+              stamps={greeting.stamps}
+              onSend={(stampID) => sendGreeting(greeting.welcomeMessageID, stampID)}
+              onSkip={skipGreeting}
+            />
+          </div>
+        )}
       </div>
 
       <ChatInput
@@ -303,6 +449,7 @@ export const CommunityRoomPage = () => {
         onChange={setContent}
         onSubmit={handleSend}
         onFileSelect={setSelectedFiles}
+        videoDraft={videoDraft}
         selectedFiles={selectedFiles}
         disabled={sending}
         replyTarget={replyTarget}

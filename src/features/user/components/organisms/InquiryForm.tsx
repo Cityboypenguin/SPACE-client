@@ -47,7 +47,8 @@ export const InquiryForm = ({ onSubmitted, onComplete }: Props) => {
     setError('');
     setLoading(true);
     try {
-      await createInquiry(name, email, category, subject, content);
+      // 件名は「その他」のときだけ入力欄を出す。別の種類に切り替えた後に、隠れた入力が送られないようにする。
+      await createInquiry(name, email, category, category === 'OTHER' ? subject : '', content);
       setSubmitted(true);
       onSubmitted?.();
     } catch {
@@ -119,17 +120,19 @@ export const InquiryForm = ({ onSubmitted, onComplete }: Props) => {
           </div>
         </div>
 
-        <div className={styles.field}>
-          <span className={styles.label}>その他のお問い合わせを選択された方は記入をお願いします</span>
-          <input
-            className={styles.input}
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="件名を入力してください"
-            required={category === 'OTHER'}
-          />
-        </div>
+        {category === 'OTHER' && (
+          <div className={styles.field}>
+            <span className={styles.label}>その他のお問い合わせを選択された方は記入をお願いします</span>
+            <input
+              className={styles.input}
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="件名を入力してください"
+              required
+            />
+          </div>
+        )}
 
         <div className={styles.field}>
           <span className={styles.label}>お問い合せ内容</span>

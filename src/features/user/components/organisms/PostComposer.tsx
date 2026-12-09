@@ -11,6 +11,10 @@ import { applyMention, getActiveAccountMention, type MentionCandidate } from '..
 import cameraIcon from '../../../../assets/パーツ_画像送付.svg';
 import styles from './PostComposer.module.css';
 import { type Media } from '../../../../lib/media';
+import { type Video } from '../../../../lib/video/fields';
+import { ACCEPTED_VIDEO_TYPES, isVideoFile } from '../../../../lib/video/constants';
+import type { VideoDraftController } from '../../hooks/useVideoDraft';
+import { VideoDraftPanel } from '../molecules/VideoDraftPanel';
 
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -91,6 +95,12 @@ type Props = {
   enableHashtagSuggestions?: boolean;
   // メンション (@accountID) のサジェスト。投稿・返信のどこでもメンションは書けるので既定で有効。
   enableMentionSuggestions?: boolean;
+  // 動画（1本まで）。渡したときだけ動画の追加ボタンを出す。画像とは同時に付けられない。
+  videoDraft?: VideoDraftController;
+  // 編集中の投稿に付いている動画。編集では外すことだけできる（後から足すことはできない）。
+  existingVideo?: Video | null;
+  existingVideoRemoved?: boolean;
+  onRemoveExistingVideo?: () => void;
 };
 
 export const PostComposer = ({
@@ -118,9 +128,19 @@ export const PostComposer = ({
   isEmbedded = false,
   maxLength,
   enableHashtagSuggestions = false,
+  videoDraft,
+  existingVideo,
+  existingVideoRemoved = false,
+  onRemoveExistingVideo,
   enableMentionSuggestions = true,
 }: Props) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 写真の追加ボタンから動画も選べる（動画を付けられる入力欄のとき）。
+  const canAttach = !!onFileSelect || !!videoDraft;
+  const acceptTypes = [...(onFileSelect ? ACCEPTED_IMAGE_TYPES : []), ...(videoDraft ? ACCEPTED_VIDEO_TYPES : [])].join(',');
+  const existingVideoVisible = !!existingVideo && !existingVideoRemoved;
+  // 動画が付いている（圧縮中を含む）あいだは画像を足せない。
+  const hasVideo = (videoDraft?.hasVideo ?? false) || existingVideoVisible;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const previewUrlCacheRef = useRef<Map<File, string>>(new Map());
@@ -236,7 +256,35 @@ export const PostComposer = ({
     previewUrlCacheRef.current.clear();
   }, []);
 
+  // addFiles は写真の追加ボタン・ドラッグ＆ドロップ・貼り付けの共通の入口。動画が混ざっていれば
+  // 動画として扱う（動画は1本だけで、画像とは一緒に付けられない）。
   const addFiles = (incoming: File[]) => {
+    const videos = incoming.filter(isVideoFile);
+    if (videos.length > 0) {
+      if (!videoDraft) {
+        addToast('ここには動画を付けられません。', 'error');
+        return;
+      }
+      if (incoming.length > 1) {
+        addToast('動画は1本だけ、画像とは別に選んでください。', 'error');
+        return;
+      }
+      if (hasVideo) {
+        addToast('動画は1本までです。', 'error');
+        return;
+      }
+      if (totalMediaCount > 0) {
+        addToast('動画と画像は同時に付けられません。', 'error');
+        return;
+      }
+      videoDraft.select(videos[0]);
+      return;
+    }
+    if (!onFileSelect) return;
+    if (hasVideo) {
+      addToast('動画と画像は同時に付けられません。', 'error');
+      return;
+    }
     if (totalMediaCount + incoming.length > MAX_IMAGES) {
       addToast(`最大${MAX_IMAGES}枚までしか投稿できません。`, 'error');
       return;
@@ -266,7 +314,7 @@ export const PostComposer = ({
   // ▼ 新規追加: ドラッグ＆ドロップイベントのハンドラー
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    if (!submitting && onFileSelect && totalMediaCount < MAX_IMAGES) {
+    if (!submitting && canAttach && totalMediaCount < MAX_IMAGES) {
       setIsDragging(true);
     }
   };
@@ -280,7 +328,7 @@ export const PostComposer = ({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (submitting || !onFileSelect) return;
+    if (submitting || !canAttach) return;
 
     const incoming = Array.from(e.dataTransfer.files);
     if (!incoming.length) return;
@@ -307,9 +355,10 @@ export const PostComposer = ({
     addFiles(imageFiles);
   };
 
-  const hasAnyContent = value.trim() !== '' || totalMediaCount > 0;
+  const hasAnyContent = value.trim() !== '' || totalMediaCount > 0 || videoDraft?.state.status === 'ready' || existingVideoVisible;
   const overLimit = maxLength !== undefined && value.length > maxLength;
-  const canSubmit = !submitting && hasAnyContent && !overLimit;
+  // 圧縮中・アップロード中は送らせない（同じ投稿を二重に送らないため）。
+  const canSubmit = !submitting && hasAnyContent && !overLimit && !(videoDraft?.busy ?? false);
 
   return (
     <div
@@ -454,15 +503,27 @@ export const PostComposer = ({
           </div>
         )}
 
+        {existingVideoVisible && (
+          <div className={styles.existingVideo}>
+            <span>動画が付いています（{Math.round((existingVideo?.durationMs ?? 0) / 1000)}秒）</span>
+            {onRemoveExistingVideo && (
+              <button type="button" className={styles.existingVideoRemove} onClick={onRemoveExistingVideo} disabled={submitting}>
+                動画を外す
+              </button>
+            )}
+          </div>
+        )}
+        {videoDraft && <VideoDraftPanel draft={videoDraft} />}
+
         {error && <p className={styles.error}>{error}</p>}
 
         <div className={`${styles.footer} ${large ? styles.footerLarge : styles.footerSmall}`}>
-          {onFileSelect && (
+          {canAttach && (
             <input
               ref={fileInputRef}
               type="file"
               multiple /* ← ▼ 追加: ファイル選択ダイアログで複数選択を許可 */
-              accept={ACCEPTED_IMAGE_TYPES.join(',')}
+              accept={acceptTypes}
               onChange={handleFileChange}
               className={styles.hiddenInput}
             />
@@ -477,15 +538,17 @@ export const PostComposer = ({
               {cancelLabel}
             </button>
           )}
-          {onFileSelect && totalMediaCount === 0 && (
+          {canAttach && totalMediaCount === 0 && !hasVideo && (
             <button
               type="button"
               className={styles.cameraButton}
               onClick={() => fileInputRef.current?.click()}
               disabled={submitting}
-              title={`写真を追加 (最大${MAX_IMAGES}枚)`}
+              title={videoDraft
+                ? `写真（最大${MAX_IMAGES}枚）または動画（1本・60秒まで）を追加`
+                : `写真を追加 (最大${MAX_IMAGES}枚)`}
             >
-              <img src={cameraIcon} alt="写真を追加" className={`${styles.cameraIcon} themed-icon`} />
+              <img src={cameraIcon} alt={videoDraft ? '写真・動画を追加' : '写真を追加'} className={`${styles.cameraIcon} themed-icon`} />
             </button>
           )}
           <button

@@ -12,6 +12,7 @@ import {
   type Question,
   type Poll,
 } from '../api/courses';
+import { AdminReportButton } from '../components/molecules/AdminReportButton';
 import { AdminQuestionAnswers } from '../components/molecules/AdminQuestionAnswers';
 import { AdminPagination } from '../components/molecules/AdminPagination';
 import { AdminThreadSection } from '../components/molecules/AdminThreadSection';
@@ -212,7 +213,8 @@ export const AdminCourseChatDetailPage = () => {
                               />
                             </td>
                             <td>{question.isAnswered ? '解決済み' : '未解決'}</td>
-                            <td>
+                            <td style={{ display: 'flex', gap: '6px' }}>
+                              <AdminReportButton targetType="QUESTION" targetID={question.ID} preview={question.body} className={styles.paginationButton} />
                               <button
                                 type="button"
                                 onClick={() => handleDeleteQuestion(question)}
@@ -261,7 +263,8 @@ export const AdminCourseChatDetailPage = () => {
                               <span className={styles.subText}>@{poll.user.accountID}</span>
                             </td>
                             <td className={styles.cellWrap}>{poll.question}</td>
-                            <td>
+                            <td style={{ display: 'flex', gap: '6px' }}>
+                              <AdminReportButton targetType="POLL" targetID={poll.ID} preview={poll.question} className={styles.paginationButton} />
                               <button
                                 type="button"
                                 onClick={() => handleDeletePoll(poll)}

@@ -36,6 +36,15 @@ const CommunityListPage = lazy(() =>
 const CommunityBoardListPage = lazy(() =>
   import('../pages/CommunityBoardListPage').then((m) => ({ default: m.CommunityBoardListPage })),
 );
+const CommunityInvitationsPage = lazy(() =>
+  import('../pages/CommunityInvitationsPage').then((m) => ({ default: m.CommunityInvitationsPage })),
+);
+const CommunityInvitationPage = lazy(() =>
+  import('../pages/CommunityInvitationsPage').then((m) => ({ default: m.CommunityInvitationPage })),
+);
+const CommunityInviteSendPage = lazy(() =>
+  import('../pages/CommunityInviteSendPage').then((m) => ({ default: m.CommunityInviteSendPage })),
+);
 const CommunityCreatePage = lazy(() =>
   import('../pages/CommunityCreatePage').then((m) => ({ default: m.CommunityCreatePage })),
 );
@@ -50,6 +59,9 @@ const CommunityMembersPage = lazy(() =>
 );
 const TimetablePage = lazy(() =>
   import('../pages/TimetablePage').then((m) => ({ default: m.TimetablePage })),
+);
+const TimetableMaintenanceGuard = lazy(() =>
+  import('../pages/TimetableMaintenanceGuard').then((m) => ({ default: m.TimetableMaintenanceGuard })),
 );
 const CourseSearchPage = lazy(() =>
   import('../pages/CourseSearchPage').then((m) => ({ default: m.CourseSearchPage })),
@@ -109,12 +121,18 @@ export const userRoutes = (
       <Route path="/dm/:roomId" element={<DMPage />} />
       <Route path="/community" element={<CommunityListPage />} />
       <Route path="/community/browse" element={<CommunityBoardListPage />} />
+      <Route path="/community/invitations" element={<CommunityInvitationsPage />} />
+      <Route path="/community/invitations/link" element={<CommunityInvitationPage shared />} />
+      <Route path="/community/invitations/:id" element={<CommunityInvitationPage />} />
+      <Route path="/community/invite/:communityID/:roomID" element={<CommunityInviteSendPage />} />
       <Route path="/community/create" element={<CommunityCreatePage />} />
       <Route path="/community/chat/:roomId" element={<CommunityRoomPage />} />
       <Route path="/community/edit/:communityID" element={<CommunityEditPage />} />
       <Route path="/community/members/:communityID" element={<CommunityMembersPage />} />
-      <Route path="/timetable" element={<TimetablePage />} />
-      <Route path="/timetable/search" element={<CourseSearchPage />} />
+      <Route path="/timetable" element={<TimetableMaintenanceGuard />}>
+        <Route index element={<TimetablePage />} />
+        <Route path="search" element={<CourseSearchPage />} />
+      </Route>
       <Route path="/courses/chat/:roomId" element={<CourseRoomPage />} />
       <Route path="/home" element={<PostListPage />} />
       <Route path="/posts/:id" element={<PostDetailPage />} />
